@@ -1,0 +1,33 @@
+{
+  "name": "inter-nit-athletics-server",
+  "version": "1.0.0",
+  "description": "NIT Calicut All India Inter NIT Athletics Meet Registration Backend",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node src/server.js",
+    "test": "node src/scripts/testSuite.js",
+    "init-db": "node src/db/initDb.js",
+    "create-admin": "node src/scripts/createAdmin.js",
+    "seed:demo": "node src/scripts/seedDemoData.js",
+    "reset:fresh": "node src/scripts/resetFresh.js",
+    "clean": "node src/scripts/resetFresh.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "csv-parse": "^5.5.6",
+    "csv-stringify": "^6.5.1",
+    "docx": "^8.5.0",
+    "dotenv": "^16.4.5",
+    "exceljs": "^4.4.0",
+    "express": "^4.19.2",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mammoth": "^1.8.0",
+    "multer": "^1.4.5-lts.1",
+    "pdfkit": "^0.15.0",
+    "sqlite3": "^5.1.7"
+  }
+}

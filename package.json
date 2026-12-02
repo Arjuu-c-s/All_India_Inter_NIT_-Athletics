@@ -1,0 +1,22 @@
+{
+  "name": "nitc-inter-nit-athletics",
+  "version": "1.0.0",
+  "description": "NIT Calicut All India Inter NIT Athletics Meet Registration System",
+  "scripts": {
+    "postinstall": "cd server && npm install && cd ../client && npm install",
+    "install:all": "cd server && npm install && cd ../client && npm install",
+    "build": "cd client && npm run build",
+    "test": "cd server && npm test",
+    "init-db": "cd server && npm run init-db",
+    "seed": "cd server && npm run seed:demo",
+    "reset:fresh": "cd server && npm run reset:fresh",
+    "clean": "cd server && npm run reset:fresh",
+    "create-admin": "cd server && npm run create-admin",
+    "start": "cd server && node src/server.js",
+    "dev:server": "cd server && node src/server.js",
+    "dev:client": "cd client && npm run dev",
+    "dev": "npm run build && npm start"
+  },
+  "author": "NIT Calicut Sports Council",
+  "license": "ISC"
+}
