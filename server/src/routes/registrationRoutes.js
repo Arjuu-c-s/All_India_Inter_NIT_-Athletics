@@ -78,6 +78,15 @@ router.get('/summary/:nitId', authenticateToken, requireNitAccess, async (req, r
       };
     });
 
+    const rawOfficials = await dbAsync.all(
+      "SELECT * FROM sport_officials WHERE nit_id = ? AND sport = 'athletics' ORDER BY CASE WHEN role = 'manager' THEN 0 ELSE 1 END, name ASC",
+      [nitId]
+    );
+    const officials = rawOfficials.map(o => ({
+      ...o,
+      hasPhoto: Boolean(o.photo_filename)
+    }));
+
     const totalAthletes = enrichedParticipants.length;
     const maleAthletes = enrichedParticipants.filter(p => p.gender === 'M').length;
     const femaleAthletes = enrichedParticipants.filter(p => p.gender === 'F').length;
@@ -88,7 +97,7 @@ router.get('/summary/:nitId', authenticateToken, requireNitAccess, async (req, r
       nit,
       settings: {
         meetName: settings.meet_name,
-        meetYear: settings.meet_year || '2026',
+        meetYear: settings.meet_year || '26-27',
         registrationDeadline: settings.registration_deadline,
         isRegistrationOpen: settings.is_registration_open === 1,
         maxIndividualPerNit: settings.max_individual_per_nit,
@@ -101,9 +110,12 @@ router.get('/summary/:nitId', authenticateToken, requireNitAccess, async (req, r
         totalAthletes,
         maleAthletes,
         femaleAthletes,
-        totalEntries: totalEntries.count
+        totalEntries: totalEntries.count,
+        managerCount: officials.filter(o => o.role === 'manager').length,
+        staffCount: officials.filter(o => o.role === 'staff').length
       },
-      participants: enrichedParticipants
+      participants: enrichedParticipants,
+      officials
     });
   } catch (err) {
     next(err);
@@ -132,6 +144,28 @@ router.post('/submit/:nitId', authenticateToken, requireNitAccess, async (req, r
       return res.status(400).json({
         success: false,
         error: 'Cannot submit an empty roster. Please add at least one candidate before submitting.'
+      });
+    }
+
+    // Require exactly one complete Athletics Manager and complete Staff records
+    const officials = await dbAsync.all(
+      "SELECT * FROM sport_officials WHERE nit_id = ? AND sport = 'athletics'",
+      [nitId]
+    );
+    const managers = officials.filter(o => o.role === 'manager');
+    if (managers.length !== 1) {
+      return res.status(400).json({
+        success: false,
+        error: 'Each NIT must have exactly one Athletics Manager (with name, phone number, and photo) before submitting final entry.'
+      });
+    }
+    const incompleteOfficial = officials.find(
+      o => !String(o.name || '').trim() || !String(o.phone || '').trim() || !String(o.photo_filename || '').trim()
+    );
+    if (incompleteOfficial) {
+      return res.status(400).json({
+        success: false,
+        error: `Manager/Staff record "${incompleteOfficial.name || 'Unnamed'}" is missing required name, phone, or photo.`
       });
     }
 

@@ -1,17 +1,19 @@
 -- Meet Settings Singleton
 CREATE TABLE IF NOT EXISTS settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
-  meet_name TEXT NOT NULL DEFAULT 'All India Inter NIT Athletics Meet',
-  meet_year TEXT NOT NULL DEFAULT '2026',
+  meet_name TEXT NOT NULL DEFAULT 'All India Inter NIT Calicut 26-27',
+  meet_year TEXT NOT NULL DEFAULT '26-27',
   host_institute TEXT NOT NULL DEFAULT 'National Institute of Technology Calicut',
   meet_dates TEXT DEFAULT '2026-12-18 to 2026-12-21',
-  meet_venue TEXT DEFAULT 'Calicut University Stadium / NITC Sports Complex',
+  meet_venue TEXT DEFAULT 'NITC Physical Education Grounds & Track, Kozhikode',
   registration_deadline TEXT NOT NULL, -- ISO 8601 string in IST
   is_registration_open INTEGER NOT NULL DEFAULT 1, -- 1: Open, 0: Closed by Admin
   relay_roster_size INTEGER NOT NULL DEFAULT 4,
   relay_reserve_slots INTEGER NOT NULL DEFAULT 2,
   max_individual_per_nit INTEGER NOT NULL DEFAULT 2,
   max_non_relay_per_candidate INTEGER NOT NULL DEFAULT 3,
+  yoga_max_men_per_nit INTEGER NOT NULL DEFAULT 5,
+  yoga_max_women_per_nit INTEGER NOT NULL DEFAULT 5,
   notes TEXT,
   updated_at TEXT NOT NULL
 );
@@ -60,7 +62,7 @@ CREATE TABLE IF NOT EXISTS events (
   UNIQUE(name, category)
 );
 
--- Participants (Athletes per NIT)
+-- Athletics Participants (Athletes per NIT)
 CREATE TABLE IF NOT EXISTS participants (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   nit_id INTEGER NOT NULL REFERENCES nits(id) ON DELETE CASCADE,
@@ -74,7 +76,7 @@ CREATE TABLE IF NOT EXISTS participants (
   updated_at TEXT NOT NULL
 );
 
--- Event Registrations (Mapping Participant <-> Event)
+-- Athletics Event Registrations (Mapping Participant <-> Event)
 CREATE TABLE IF NOT EXISTS registrations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   participant_id INTEGER NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
@@ -86,7 +88,7 @@ CREATE TABLE IF NOT EXISTS registrations (
   UNIQUE(participant_id, event_id)
 );
 
--- NIT Submission State
+-- Athletics NIT Submission State
 CREATE TABLE IF NOT EXISTS nit_submissions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   nit_id INTEGER UNIQUE NOT NULL REFERENCES nits(id) ON DELETE CASCADE,
@@ -94,6 +96,43 @@ CREATE TABLE IF NOT EXISTS nit_submissions (
   submitted_at TEXT,
   submitted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   admin_notes TEXT,
+  updated_at TEXT NOT NULL
+);
+
+-- Yoga Participants (Separate from Athletics; all fields mandatory)
+CREATE TABLE IF NOT EXISTS yoga_participants (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nit_id INTEGER NOT NULL REFERENCES nits(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  gender TEXT NOT NULL CHECK(gender IN ('M', 'F')),
+  date_of_birth TEXT NOT NULL,
+  athlete_id TEXT NOT NULL,
+  photo_filename TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- Yoga NIT Submission State
+CREATE TABLE IF NOT EXISTS yoga_submissions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nit_id INTEGER UNIQUE NOT NULL REFERENCES nits(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft', 'submitted', 'locked')),
+  submitted_at TEXT,
+  submitted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  admin_notes TEXT,
+  updated_at TEXT NOT NULL
+);
+
+-- Separate Sport Officials (1 Manager required & 0+ Staff per NIT per sport)
+CREATE TABLE IF NOT EXISTS sport_officials (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nit_id INTEGER NOT NULL REFERENCES nits(id) ON DELETE CASCADE,
+  sport TEXT NOT NULL CHECK(sport IN ('athletics', 'yoga')),
+  role TEXT NOT NULL CHECK(role IN ('manager', 'staff')),
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  photo_filename TEXT NOT NULL,
+  created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
 
@@ -111,10 +150,13 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TEXT NOT NULL
 );
 
--- Indices for performance
+-- Indices for performance & constraints
 CREATE INDEX IF NOT EXISTS idx_participants_nit ON participants(nit_id);
 CREATE INDEX IF NOT EXISTS idx_participants_chess ON participants(chess_number);
 CREATE INDEX IF NOT EXISTS idx_registrations_part ON registrations(participant_id);
 CREATE INDEX IF NOT EXISTS idx_registrations_event ON registrations(event_id);
 CREATE INDEX IF NOT EXISTS idx_registrations_nit ON registrations(nit_id);
+CREATE INDEX IF NOT EXISTS idx_yoga_participants_nit ON yoga_participants(nit_id);
+CREATE INDEX IF NOT EXISTS idx_sport_officials_nit_sport ON sport_officials(nit_id, sport);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_sport_manager ON sport_officials(nit_id, sport) WHERE role = 'manager';
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);

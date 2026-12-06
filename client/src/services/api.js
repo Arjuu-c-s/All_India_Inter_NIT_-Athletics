@@ -74,12 +74,22 @@ export const api = {
       body: JSON.stringify({ currentPassword, newUsername, newPassword })
     }),
 
-  // Settings
+  // Settings (Global, Athletics-only, Yoga-only)
   getSettings: () => request('/settings'),
   updateSettings: (settingsData) =>
     request('/settings', {
       method: 'PUT',
       body: JSON.stringify(settingsData)
+    }),
+  updateAthleticsSettings: (athleticsData) =>
+    request('/settings/athletics', {
+      method: 'PUT',
+      body: JSON.stringify(athleticsData)
+    }),
+  updateYogaSettings: (yogaData) =>
+    request('/settings/yoga', {
+      method: 'PUT',
+      body: JSON.stringify(yogaData)
     }),
   resetMeetFresh: (adminPassword) =>
     request('/admin/reset-meet-fresh', {
@@ -155,16 +165,8 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(nitData)
     }),
-  importNitsCsv: (file) => {
-    const formData = new FormData();
-    formData.append('csvFile', file);
-    return request('/nits/import-csv', {
-      method: 'POST',
-      body: formData
-    });
-  },
 
-  // Events
+  // Athletics Events
   getEvents: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return request(`/events?${query}`);
@@ -185,7 +187,7 @@ export const api = {
       method: 'DELETE'
     }),
 
-  // Participants & Secure Photos
+  // Athletics Participants & Secure Photos
   getParticipants: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return request(`/participants?${query}`);
@@ -204,20 +206,8 @@ export const api = {
     request(`/participants/${id}`, {
       method: 'DELETE'
     }),
-  uploadParticipantPhoto: (participantId, file) => {
-    const formData = new FormData();
-    formData.append('photo', file);
-    return request(`/participants/${participantId}/photo`, {
-      method: 'POST',
-      body: formData
-    });
-  },
-  deleteParticipantPhoto: (participantId) =>
-    request(`/participants/${participantId}/photo`, {
-      method: 'DELETE'
-    }),
 
-  // Registration & Submission
+  // Athletics Registration & Submission
   getRegistrationSummary: (nitId) => request(`/registrations/summary/${nitId}`),
   submitRegistration: (nitId) =>
     request(`/registrations/submit/${nitId}`, {
@@ -229,7 +219,7 @@ export const api = {
       body: JSON.stringify({ reason })
     }),
 
-  // Reports, PDF, Excel Exports & Temporary ID Cards
+  // Athletics Reports, PDF, Excel Exports & Temporary ID Cards
   getEventReport: (eventId) => request(`/reports/event/${eventId}`),
   downloadEventPdf: (eventId) => request(`/reports/event/${eventId}/pdf`),
   downloadAllEventsExcel: () => request('/reports/events/excel'),
@@ -243,5 +233,70 @@ export const api = {
     request(nitId ? `/reports/export-excel?nitId=${nitId}` : '/reports/export-excel'),
   downloadInstituteIdCardsPdf: (nitId) => request(`/reports/institute/${nitId}/idcards`),
   downloadParticipantIdCardPdf: (participantId) =>
-    request(`/reports/participant/${participantId}/idcard`)
+    request(`/reports/participant/${participantId}/idcard`),
+
+  // Yoga Registration, Quotas, Submissions & Reports
+  getYogaSummary: (nitId) => request(`/yoga/summary/${nitId}`),
+  getYogaNits: () => request('/yoga/nits'),
+  getYogaParticipants: (params = {}) => {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== '')
+    );
+    const query = new URLSearchParams(cleanParams).toString();
+    return request(query ? `/yoga/participants?${query}` : '/yoga/participants');
+  },
+  createYogaParticipant: (formData) =>
+    request('/yoga/participants', {
+      method: 'POST',
+      body: formData
+    }),
+  updateYogaParticipant: (id, formData) =>
+    request(`/yoga/participants/${id}`, {
+      method: 'PUT',
+      body: formData
+    }),
+  deleteYogaParticipant: (id) =>
+    request(`/yoga/participants/${id}`, {
+      method: 'DELETE'
+    }),
+  submitYogaRegistration: (nitId) =>
+    request(`/yoga/submit/${nitId}`, { method: 'POST' }),
+  unlockYogaRegistration: (nitId, reason) =>
+    request(`/yoga/unlock/${nitId}`, {
+      method: 'POST',
+      body: JSON.stringify({ reason })
+    }),
+  downloadYogaInstitutePdf: (nitId) => request(`/yoga/reports/institute/${nitId}/pdf`),
+  downloadYogaInstituteExcel: (nitId) => request(`/yoga/reports/institute/${nitId}/excel`),
+  downloadAllYogaInstitutesExcel: () => request('/yoga/reports/institutes/excel'),
+  downloadYogaInstituteIdCardsPdf: (nitId) => request(`/yoga/reports/institute/${nitId}/idcards`),
+  downloadYogaParticipantIdCardPdf: (participantId) =>
+    request(`/yoga/reports/participant/${participantId}/idcard`),
+
+  // Managers & Staff Officials (Athletics & Yoga)
+  getOfficials: (params = {}) => {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== '')
+    );
+    const query = new URLSearchParams(cleanParams).toString();
+    return request(query ? `/officials?${query}` : '/officials');
+  },
+  createOfficial: (formData) =>
+    request('/officials', {
+      method: 'POST',
+      body: formData
+    }),
+  updateOfficial: (id, formData) =>
+    request(`/officials/${id}`, {
+      method: 'PUT',
+      body: formData
+    }),
+  deleteOfficial: (id) =>
+    request(`/officials/${id}`, {
+      method: 'DELETE'
+    }),
+  downloadOfficialInstituteIdCardsPdf: (nitId, sport) =>
+    request(`/officials/reports/institute/${nitId}/idcards?sport=${sport}`),
+  downloadOfficialIdCardPdf: (officialId) =>
+    request(`/officials/reports/${officialId}/idcard`)
 };

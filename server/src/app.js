@@ -16,6 +16,8 @@ const participantRoutes = require('./routes/participantRoutes');
 const registrationRoutes = require('./routes/registrationRoutes');
 const reportRoutes = require('./routes/reportRoutes');
 const settingsRoutes = require('./routes/settingsRoutes');
+const yogaRoutes = require('./routes/yogaRoutes');
+const officialRoutes = require('./routes/officialRoutes');
 
 const app = express();
 
@@ -51,12 +53,26 @@ app.use('/api/participants', participantRoutes);
 app.use('/api/registrations', registrationRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/yoga', yogaRoutes);
+app.use('/api/officials', officialRoutes);
+
+// Official NIT Calicut logo asset endpoint (returns 404 if not placed yet)
+app.get('/api/logo', (req, res) => {
+  const logoPath = config.getOfficialLogoPath();
+  if (!logoPath) {
+    return res.status(404).json({ success: false, error: 'Official logo file not found.' });
+  }
+  const ext = path.extname(logoPath).toLowerCase();
+  res.setHeader('Content-Type', ext === '.png' ? 'image/png' : 'image/jpeg');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.sendFile(logoPath);
+});
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'healthy',
-    meet: 'All India Inter NIT Athletics Meet',
+    meet: 'All India Inter NIT Calicut 26-27',
     host: 'NIT Calicut',
     timestamp: new Date().toISOString()
   });

@@ -14,10 +14,12 @@ async function resetClean() {
   await initializeDatabase();
   const now = new Date().toISOString();
 
-  // 1. Delete participant photos, registrations, and participants
-  console.log('-> Deleting all athlete photos, registrations, and participant records...');
+  // 1. Delete participant + Yoga + official photos, registrations, and records
+  console.log('-> Deleting all Athletics & Yoga participants, officials, and photos...');
   const photos = await dbAsync.all('SELECT photo_filename FROM participants WHERE photo_filename IS NOT NULL');
-  for (const p of photos) {
+  const yogaPhotos = await dbAsync.all('SELECT photo_filename FROM yoga_participants WHERE photo_filename IS NOT NULL');
+  const officialPhotos = await dbAsync.all('SELECT photo_filename FROM sport_officials WHERE photo_filename IS NOT NULL');
+  for (const p of [...photos, ...yogaPhotos, ...officialPhotos]) {
     const safeName = path.basename(p.photo_filename);
     const fullPath = path.join(config.photosDir, safeName);
     if (fs.existsSync(fullPath)) {
@@ -26,6 +28,8 @@ async function resetClean() {
   }
   await dbAsync.run('DELETE FROM registrations');
   await dbAsync.run('DELETE FROM participants');
+  await dbAsync.run('DELETE FROM yoga_participants');
+  await dbAsync.run('DELETE FROM sport_officials');
 
   // 2. Clean legacy document_uploads table if present in older DBs
   const legacyDocTable = await dbAsync.get(
@@ -46,10 +50,14 @@ async function resetClean() {
   console.log('-> Removing all demo Member and Sub-admin accounts...');
   await dbAsync.run("DELETE FROM users WHERE role IN ('member', 'sub_admin')");
 
-  // 4. Reset all NIT submission states to draft
+  // 4. Reset all NIT submission states to draft for Athletics & Yoga
   console.log('-> Resetting all 32 NIT delegation statuses back to "draft"...');
   await dbAsync.run(
     "UPDATE nit_submissions SET status = 'draft', submitted_at = NULL, submitted_by = NULL, admin_notes = NULL, updated_at = ?",
+    [now]
+  );
+  await dbAsync.run(
+    "UPDATE yoga_submissions SET status = 'draft', submitted_at = NULL, submitted_by = NULL, admin_notes = NULL, updated_at = ?",
     [now]
   );
 

@@ -436,7 +436,7 @@ router.get('/institute/:nitId/excel', authenticateToken, async (req, res, next) 
 
 /**
  * GET /api/reports/institute/:nitId/idcards
- * Print-ready Temporary ID Cards PDF containing all participants for a selected institute
+ * Print-ready ID Cards PDF containing all participants for a selected institute
  */
 router.get('/institute/:nitId/idcards', authenticateToken, async (req, res, next) => {
   try {
@@ -467,11 +467,12 @@ router.get('/institute/:nitId/idcards', authenticateToken, async (req, res, next
       participants,
       settings,
       photosDir: config.photosDir,
+      logoPath: config.getOfficialLogoPath(),
       singleCard: false
     });
 
     const safeNitCode = (nit.code || 'NIT').replace(/[^a-zA-Z0-9]/g, '_');
-    const filename = `${safeNitCode}_Temporary_ID_Cards.pdf`;
+    const filename = `${safeNitCode}_ID_Cards.pdf`;
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -484,7 +485,7 @@ router.get('/institute/:nitId/idcards', authenticateToken, async (req, res, next
 
 /**
  * GET /api/reports/participant/:participantId/idcard
- * Individual Temporary ID Card PDF for a single participant
+ * Individual ID Card PDF for a single participant
  */
 router.get('/participant/:participantId/idcard', authenticateToken, async (req, res, next) => {
   try {
@@ -510,11 +511,12 @@ router.get('/participant/:participantId/idcard', authenticateToken, async (req, 
       participants: [participant],
       settings,
       photosDir: config.photosDir,
+      logoPath: config.getOfficialLogoPath(),
       singleCard: true
     });
 
     const safeName = participant.name.replace(/[^a-zA-Z0-9]/g, '_');
-    const filename = `Temp_ID_Card_${safeName}_${participant.id}.pdf`;
+    const filename = `ID_Card_${safeName}_${participant.id}.pdf`;
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

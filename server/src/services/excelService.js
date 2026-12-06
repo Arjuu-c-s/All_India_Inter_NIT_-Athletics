@@ -64,26 +64,36 @@ function styleDataRow(row, index) {
 }
 
 /**
+ * Shared helper to split a participant's registered events into:
+ * [Event 1, Event 2, Event 3, Relay Event 1, Relay Event 2]
+ * with >3 non-relay events semicolon-joined in Event 3 and >2 relay events semicolon-joined in Relay Event 2.
+ */
+function formatParticipantEventCells(events = []) {
+  const sortedEvents = sortEvents(events || []);
+  const indNames = sortedEvents
+    .filter((e) => e.type === 'individual')
+    .map((e) => e.name);
+  const relayNames = sortedEvents
+    .filter((e) => e.type === 'relay')
+    .map((e) => `${e.name}${e.isReserve || e.is_reserve ? ' (Reserve)' : ''}`);
+
+  const event1 = indNames[0] || '';
+  const event2 = indNames[1] || '';
+  const event3 = indNames.length > 3 ? indNames.slice(2).join('; ') : (indNames[2] || '');
+
+  const relay1 = relayNames[0] || '';
+  const relay2 = relayNames.length > 2 ? relayNames.slice(1).join('; ') : (relayNames[1] || '');
+
+  return [event1, event2, event3, relay1, relay2];
+}
+
+/**
  * Build exactly 7-column rows (one row per unique participant ID)
  * Columns: Candidate Name, Institute, Event 1, Event 2, Event 3, Relay Event 1, Relay Event 2
  */
 function buildParticipantExportRows(participants = []) {
   return participants.map((p) => {
-    const sortedEvents = sortEvents(p.events || []);
-    const indNames = sortedEvents
-      .filter((e) => e.type === 'individual')
-      .map((e) => e.name);
-    const relayNames = sortedEvents
-      .filter((e) => e.type === 'relay')
-      .map((e) => `${e.name}${e.isReserve ? ' (Reserve)' : ''}`);
-
-    const event1 = indNames[0] || '';
-    const event2 = indNames[1] || '';
-    const event3 = indNames.length > 3 ? indNames.slice(2).join('; ') : (indNames[2] || '');
-
-    const relay1 = relayNames[0] || '';
-    const relay2 = relayNames.length > 2 ? relayNames.slice(1).join('; ') : (relayNames[1] || '');
-
+    const [event1, event2, event3, relay1, relay2] = formatParticipantEventCells(p.events || []);
     return [
       p.name || '',
       p.nit_short_name || p.nit_name || '',
@@ -112,7 +122,7 @@ const PARTICIPANT_EXPORT_HEADERS = [
  */
 async function generateParticipantExcel({ participants }) {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'NIT Calicut Inter NIT Athletics Portal';
+  workbook.creator = 'All India Inter NIT Calicut 26-27';
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet('Participants', {
@@ -146,12 +156,11 @@ async function generateParticipantExcel({ participants }) {
  */
 async function generateEventWiseExcel({ eventsWithParticipants, settings }) {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'NIT Calicut Inter NIT Athletics Portal';
+  workbook.creator = 'All India Inter NIT Calicut 26-27';
   workbook.created = new Date();
 
   const usedNames = new Set();
-  const meetName = settings?.meet_name || 'All India Inter NIT Athletics Meet';
-  const meetYear = settings?.meet_year ? ` (${settings.meet_year})` : '';
+  const meetName = settings?.meet_name || 'All India Inter NIT Calicut 26-27';
 
   if (!eventsWithParticipants || eventsWithParticipants.length === 0) {
     const emptySheet = workbook.addWorksheet('Events');
@@ -186,7 +195,7 @@ async function generateEventWiseExcel({ eventsWithParticipants, settings }) {
         ];
     sheet.columns = colWidths;
 
-    const titleRow = sheet.addRow([`${meetName}${meetYear}`]);
+    const titleRow = sheet.addRow([meetName]);
     titleRow.font = { bold: true, size: 13, color: { argb: 'FF0F273D' } };
     titleRow.height = 22;
 
@@ -225,7 +234,6 @@ async function generateEventWiseExcel({ eventsWithParticipants, settings }) {
             ];
         const r = sheet.addRow(vals);
         styleDataRow(r, idx);
-        // Highlight Bib Number column in bold
         r.getCell(2).font = {
           bold: Boolean(p.chess_number),
           italic: !p.chess_number,
@@ -240,17 +248,18 @@ async function generateEventWiseExcel({ eventsWithParticipants, settings }) {
 }
 
 /**
- * Generate Institute-Wise Excel Workbook (.xlsx)
+ * Generate Institute-Wise Athletics Excel Workbook (.xlsx)
  * One workbook containing a separate worksheet for each institute.
+ * Strictly ONE row per unique participant with separate columns:
+ * Event 1, Event 2, Event 3, Relay Event 1, Relay Event 2.
  */
 async function generateInstituteWiseExcel({ institutesWithParticipants, settings }) {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'NIT Calicut Inter NIT Athletics Portal';
+  workbook.creator = 'All India Inter NIT Calicut 26-27';
   workbook.created = new Date();
 
   const usedNames = new Set();
-  const meetName = settings?.meet_name || 'All India Inter NIT Athletics Meet';
-  const meetYear = settings?.meet_year ? ` (${settings.meet_year})` : '';
+  const meetName = settings?.meet_name || 'All India Inter NIT Calicut 26-27';
 
   if (!institutesWithParticipants || institutesWithParticipants.length === 0) {
     const emptySheet = workbook.addWorksheet('Institutes');
@@ -268,18 +277,23 @@ async function generateInstituteWiseExcel({ institutesWithParticipants, settings
     });
 
     sheet.columns = [
-      { width: 9 },
-      { width: 18 },
-      { width: 28 },
-      { width: 12 },
-      { width: 18 },
-      { width: 54 }
+      { width: 9 },   // Sl. No.
+      { width: 16 },  // Bib Number
+      { width: 26 },  // Candidate Name
+      { width: 24 },  // Institute
+      { width: 11 },  // Category
+      { width: 16 },  // Athlete ID
+      { width: 20 },  // Event 1
+      { width: 20 },  // Event 2
+      { width: 26 },  // Event 3
+      { width: 22 },  // Relay Event 1
+      { width: 26 }   // Relay Event 2
     ];
 
     const maleCount = participants.filter((p) => p.gender === 'M').length;
     const femaleCount = participants.filter((p) => p.gender === 'F').length;
 
-    const titleRow = sheet.addRow([`${meetName}${meetYear}`]);
+    const titleRow = sheet.addRow([`${meetName} — Athletics`]);
     titleRow.font = { bold: true, size: 13, color: { argb: 'FF0F273D' } };
     titleRow.height = 22;
 
@@ -295,34 +309,41 @@ async function generateInstituteWiseExcel({ institutesWithParticipants, settings
       'Sl. No.',
       'Bib Number',
       'Candidate Name',
+      'Institute',
       'Category',
       'Athlete ID',
-      'Registered Events'
+      'Event 1',
+      'Event 2',
+      'Event 3',
+      'Relay Event 1',
+      'Relay Event 2'
     ]);
     styleHeaderRow(headerRow);
 
     if (participants.length === 0) {
-      const emptyRow = sheet.addRow(['—', '—', 'No participants registered for this institute yet.', '', '', '']);
+      const emptyRow = sheet.addRow([
+        '—', '—', 'No participants registered for this institute yet.', nit.short_name || nit.name || '', '', '', '', '', '', '', ''
+      ]);
       emptyRow.font = { italic: true, color: { argb: 'FF64748B' } };
     } else {
       participants.forEach((p, idx) => {
-        const sortedEvs = sortEvents(p.events || []);
-        const eventsText = sortedEvs.length > 0
-          ? sortedEvs.map((e) => `${e.name}${e.is_reserve || e.isReserve ? ' (Reserve)' : ''}`).join(', ')
-          : 'No events selected';
-
+        const [event1, event2, event3, relay1, relay2] = formatParticipantEventCells(p.events || []);
         const r = sheet.addRow([
           idx + 1,
           p.chess_number || 'Unassigned',
           p.name || '',
+          p.nit_short_name || nit.short_name || nit.name || '',
           p.gender === 'M' ? 'Men' : 'Women',
           p.athlete_id || '—',
-          eventsText
+          event1,
+          event2,
+          event3,
+          relay1,
+          relay2
         ]);
         styleDataRow(r, idx);
-        // Expand row height cleanly when event list is long
-        if (eventsText.length > 55) {
-          r.height = Math.min(60, 18 + Math.floor(eventsText.length / 50) * 14);
+        if (event3.length > 26 || relay2.length > 26) {
+          r.height = 30;
         }
         r.getCell(2).font = {
           bold: Boolean(p.chess_number),
@@ -337,10 +358,102 @@ async function generateInstituteWiseExcel({ institutesWithParticipants, settings
   return workbook.xlsx.writeBuffer();
 }
 
+/**
+ * Generate Yoga Participants Excel Workbook (.xlsx)
+ * One workbook containing a separate worksheet per institute (or single NIT sheet).
+ */
+async function generateYogaExcel({ institutesWithParticipants, settings }) {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'All India Inter NIT Calicut 26-27';
+  workbook.created = new Date();
+
+  const usedNames = new Set();
+  const meetName = settings?.meet_name || 'All India Inter NIT Calicut 26-27';
+
+  if (!institutesWithParticipants || institutesWithParticipants.length === 0) {
+    const emptySheet = workbook.addWorksheet('Yoga Entries');
+    emptySheet.addRow(['No institutes found.']);
+    return workbook.xlsx.writeBuffer();
+  }
+
+  for (const item of institutesWithParticipants) {
+    const { nit, participants } = item;
+    const rawSheetName = nit.short_name ? `${nit.code} - ${nit.short_name}` : (nit.name || nit.code);
+    const sheetName = makeUniqueSheetName(rawSheetName, usedNames);
+
+    const sheet = workbook.addWorksheet(sheetName, {
+      views: [{ state: 'frozen', ySplit: 4 }]
+    });
+
+    sheet.columns = [
+      { width: 9 },   // Sl. No.
+      { width: 28 },  // Participant Name
+      { width: 28 },  // Institute
+      { width: 12 },  // Category
+      { width: 15 },  // Date of Birth
+      { width: 20 },  // Athlete ID
+      { width: 22 }   // Registered At
+    ];
+
+    const maleCount = participants.filter((p) => p.gender === 'M').length;
+    const femaleCount = participants.filter((p) => p.gender === 'F').length;
+
+    const titleRow = sheet.addRow([`${meetName} — Yoga Competition`]);
+    titleRow.font = { bold: true, size: 13, color: { argb: 'FF0F273D' } };
+    titleRow.height = 22;
+
+    const metaRow = sheet.addRow([
+      `Institute: ${nit.name} (${nit.code})  |  Participants: ${participants.length} (Men: ${maleCount}, Women: ${femaleCount})`
+    ]);
+    metaRow.font = { italic: true, size: 10, color: { argb: 'FF475569' } };
+    metaRow.height = 18;
+
+    sheet.addRow([]);
+
+    const headerRow = sheet.addRow([
+      'Sl. No.',
+      'Participant Name',
+      'Institute',
+      'Category',
+      'Date of Birth',
+      'Athlete ID',
+      'Registered At'
+    ]);
+    styleHeaderRow(headerRow, 'FF134E4A');
+
+    if (participants.length === 0) {
+      const emptyRow = sheet.addRow([
+        '—', 'No Yoga participants registered for this institute yet.', nit.short_name || nit.name || '', '', '', '', ''
+      ]);
+      emptyRow.font = { italic: true, color: { argb: 'FF64748B' } };
+    } else {
+      participants.forEach((p, idx) => {
+        const regIst = p.created_at
+          ? new Date(p.created_at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })
+          : '';
+        const r = sheet.addRow([
+          idx + 1,
+          p.name || '',
+          nit.short_name || nit.name || '',
+          p.gender === 'M' ? 'Men' : 'Women',
+          p.date_of_birth || '',
+          p.athlete_id || '',
+          regIst
+        ]);
+        styleDataRow(r, idx);
+      });
+    }
+  }
+
+  return workbook.xlsx.writeBuffer();
+}
+
 module.exports = {
   PARTICIPANT_EXPORT_HEADERS,
+  formatParticipantEventCells,
   buildParticipantExportRows,
   generateParticipantExcel,
   generateEventWiseExcel,
-  generateInstituteWiseExcel
+  generateInstituteWiseExcel,
+  generateYogaExcel
 };

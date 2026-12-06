@@ -41,7 +41,7 @@ async function startServer() {
     server.listen(config.port, () => {
       const url = `http://localhost:${config.port}`;
       console.log(`\n===================================================================`);
-      console.log(`  🏃 ALL INDIA INTER NIT ATHLETICS MEET - SERVER IS ACTIVELY RUNNING`);
+      console.log(`  ALL INDIA INTER NIT CALICUT 26-27 - SERVER IS ACTIVELY RUNNING`);
       console.log(`===================================================================`);
       console.log(`  → Web Application URL : ${url}`);
       console.log(`  → Host Institute      : ${config.defaults.hostInstitute}`);

@@ -24,7 +24,9 @@ router.get('/', authenticateToken, async (req, res, next) => {
               (SELECT COUNT(*) FROM participants WHERE nit_id = n.id) as participant_count,
               (SELECT COUNT(*) FROM participants WHERE nit_id = n.id AND gender = 'M') as male_count,
               (SELECT COUNT(*) FROM participants WHERE nit_id = n.id AND gender = 'F') as female_count,
-              (SELECT COUNT(*) FROM registrations WHERE nit_id = n.id) as entries_count
+              (SELECT COUNT(*) FROM registrations WHERE nit_id = n.id) as entries_count,
+              (SELECT COUNT(*) FROM sport_officials WHERE nit_id = n.id AND sport = 'athletics' AND role = 'manager') as athletics_manager_count,
+              (SELECT COUNT(*) FROM sport_officials WHERE nit_id = n.id AND sport = 'athletics' AND role = 'staff') as athletics_staff_count
        FROM nits n
        LEFT JOIN nit_submissions s ON n.id = s.nit_id
        ORDER BY n.name ASC`

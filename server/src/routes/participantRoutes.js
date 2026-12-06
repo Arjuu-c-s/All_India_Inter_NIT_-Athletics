@@ -1,92 +1,20 @@
 const express = require('express');
 const router = express.Router();
-const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
-const crypto = require('crypto');
-const config = require('../config');
 const { dbAsync } = require('../db/database');
 const { authenticateToken } = require('../middleware/auth');
 const { validateCandidateEventRegistration, checkRegistrationWindow } = require('../services/validationService');
 const { recordAudit } = require('../services/auditService');
 const { sortEvents } = require('../services/eventOrderService');
+const {
+  optionalPhotoUpload,
+  singlePhotoMiddleware,
+  validatePhotoMagicBytes,
+  saveValidatedPhoto: savePhotoWithPrefix,
+  deletePhotoFile,
+  sendSecurePhoto
+} = require('../services/photoService');
 
-const MAX_PHOTO_SIZE = 2 * 1024 * 1024; // 2 MB
-
-const photoUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_PHOTO_SIZE },
-  fileFilter: (req, file, cb) => {
-    const ext = path.extname(file.originalname || '').toLowerCase();
-    const allowedExts = ['.jpg', '.jpeg', '.png'];
-    const allowedMimes = ['image/jpeg', 'image/png'];
-    if (allowedExts.includes(ext) && allowedMimes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Only JPG, JPEG, or PNG passport-size photos are allowed.'));
-    }
-  }
-});
-
-function optionalPhotoUpload(req, res, next) {
-  if (req.is('multipart/form-data')) {
-    return photoUpload.single('photo')(req, res, (err) => {
-      if (err) {
-        if (err.code === 'LIMIT_FILE_SIZE') {
-          return res.status(400).json({ success: false, error: 'Photo size exceeds the 2 MB maximum limit.' });
-        }
-        return res.status(400).json({ success: false, error: err.message });
-      }
-      next();
-    });
-  }
-  next();
-}
-
-function validatePhotoMagicBytes(buffer) {
-  if (!buffer || buffer.length < 8) return null;
-  // JPEG: FF D8 FF
-  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
-    return '.jpg';
-  }
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
-  if (
-    buffer[0] === 0x89 &&
-    buffer[1] === 0x50 &&
-    buffer[2] === 0x4e &&
-    buffer[3] === 0x47 &&
-    buffer[4] === 0x0d &&
-    buffer[5] === 0x0a &&
-    buffer[6] === 0x1a &&
-    buffer[7] === 0x0a
-  ) {
-    return '.png';
-  }
-  return null;
-}
-
-function saveValidatedPhoto(participantId, buffer, ext) {
-  if (!fs.existsSync(config.photosDir)) {
-    fs.mkdirSync(config.photosDir, { recursive: true });
-  }
-  const filename = `athlete_${participantId}_${Date.now()}_${crypto.randomBytes(6).toString('hex')}${ext}`;
-  const fullPath = path.join(config.photosDir, filename);
-  fs.writeFileSync(fullPath, buffer);
-  return filename;
-}
-
-function deletePhotoFile(photoFilename) {
-  if (!photoFilename) return;
-  const safeName = path.basename(photoFilename);
-  const fullPath = path.join(config.photosDir, safeName);
-  if (fs.existsSync(fullPath)) {
-    try {
-      fs.unlinkSync(fullPath);
-    } catch (e) {
-      // ignore cleanup failures
-    }
-  }
-}
+const saveValidatedPhoto = (participantId, buffer, ext) => savePhotoWithPrefix('athlete', participantId, buffer, ext);
 
 function parseEventSelections(raw) {
   if (raw === undefined || raw === null) return undefined;
@@ -233,17 +161,7 @@ router.get('/:id/photo', authenticateToken, async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'No photo uploaded for this participant.' });
     }
 
-    const safeName = path.basename(participant.photo_filename);
-    const fullPath = path.join(config.photosDir, safeName);
-    if (!fs.existsSync(fullPath)) {
-      return res.status(404).json({ success: false, error: 'Photo file missing.' });
-    }
-
-    const ext = path.extname(safeName).toLowerCase();
-    res.setHeader('Content-Type', ext === '.png' ? 'image/png' : 'image/jpeg');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, no-cache');
-    res.sendFile(fullPath);
+    return sendSecurePhoto(res, participant.photo_filename, 'Photo file missing.');
   } catch (err) {
     next(err);
   }
@@ -253,17 +171,7 @@ router.get('/:id/photo', authenticateToken, async (req, res, next) => {
  * POST /api/participants/:id/photo
  * Upload or replace a participant's photo
  */
-router.post('/:id/photo', authenticateToken, (req, res, next) => {
-  photoUpload.single('photo')(req, res, (err) => {
-    if (err) {
-      if (err.code === 'LIMIT_FILE_SIZE') {
-        return res.status(400).json({ success: false, error: 'Photo size exceeds the 2 MB maximum limit.' });
-      }
-      return res.status(400).json({ success: false, error: err.message });
-    }
-    next();
-  });
-}, async (req, res, next) => {
+router.post('/:id/photo', authenticateToken, singlePhotoMiddleware, async (req, res, next) => {
   try {
     const participantId = parseInt(req.params.id, 10);
     const isAdminOrSub = ['admin', 'sub_admin'].includes(req.user.role);

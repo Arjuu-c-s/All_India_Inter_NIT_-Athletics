@@ -287,7 +287,7 @@ export default function ParticipantModal({
                 Passport-Size Photograph (Optional)
               </div>
               <p className="text-[11px] text-slate-500">
-                Used on the Temporary Participant ID Card. Upload a clear passport-size JPG or PNG (max 2 MB).
+                Used on the Participant ID Card. Upload a clear passport-size JPG or PNG (max 2 MB).
               </p>
 
               <input

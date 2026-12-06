@@ -5,11 +5,33 @@ const { NIT_LIST, STANDARD_EVENTS } = require('./seedData');
 const { getStandardEventRank, sortEvents } = require('../services/eventOrderService');
 
 async function runMigrations() {
-  // 1. settings.meet_year column
+  // 1. settings columns (meet_year, yoga quotas, updated branding)
   const settingsCols = await dbAsync.all('PRAGMA table_info(settings)');
   if (settingsCols.length > 0 && !settingsCols.some(c => c.name === 'meet_year')) {
-    await dbAsync.run("ALTER TABLE settings ADD COLUMN meet_year TEXT NOT NULL DEFAULT '2026'");
+    await dbAsync.run("ALTER TABLE settings ADD COLUMN meet_year TEXT NOT NULL DEFAULT '26-27'");
     console.log('Migration: Added settings.meet_year column.');
+  }
+  if (settingsCols.length > 0 && !settingsCols.some(c => c.name === 'yoga_max_men_per_nit')) {
+    await dbAsync.run('ALTER TABLE settings ADD COLUMN yoga_max_men_per_nit INTEGER NOT NULL DEFAULT 5');
+    console.log('Migration: Added settings.yoga_max_men_per_nit column.');
+  }
+  if (settingsCols.length > 0 && !settingsCols.some(c => c.name === 'yoga_max_women_per_nit')) {
+    await dbAsync.run('ALTER TABLE settings ADD COLUMN yoga_max_women_per_nit INTEGER NOT NULL DEFAULT 5');
+    console.log('Migration: Added settings.yoga_max_women_per_nit column.');
+  }
+
+  // Migrate legacy default website name / year safely
+  const currentSettings = await dbAsync.get('SELECT meet_name, meet_year FROM settings WHERE id = 1');
+  if (
+    currentSettings &&
+    currentSettings.meet_name &&
+    (currentSettings.meet_name.startsWith('All India Inter NIT Athletics Meet') ||
+      currentSettings.meet_name === 'All India Inter NIT Calicut 2026-27')
+  ) {
+    await dbAsync.run(
+      "UPDATE settings SET meet_name = 'All India Inter NIT Calicut 26-27', meet_year = '26-27' WHERE id = 1"
+    );
+    console.log('Migration: Updated website title to All India Inter NIT Calicut 26-27.');
   }
 
   // 2. participants.photo_filename column
@@ -92,14 +114,11 @@ async function runMigrations() {
 }
 
 async function initializeDatabase() {
-  console.log('Initializing Athletics Meet database schema...');
+  console.log('Initializing All India Inter NIT Calicut 26-27 database schema...');
   const schemaPath = path.join(__dirname, 'schema.sql');
   const schemaSql = fs.readFileSync(schemaPath, 'utf8');
 
-  // SQLite exec can execute multiple statements separated by semicolons
   await dbAsync.exec(schemaSql);
-
-  // Run safe incremental migrations for existing databases
   await runMigrations();
 
   // Initialize or check settings singleton
@@ -116,11 +135,12 @@ async function initializeDatabase() {
         registration_deadline, is_registration_open,
         relay_roster_size, relay_reserve_slots,
         max_individual_per_nit, max_non_relay_per_candidate,
+        yoga_max_men_per_nit, yoga_max_women_per_nit,
         notes, updated_at
-      ) VALUES (1, ?, ?, ?, ?, ?, ?, 1, 4, 2, 2, 3, ?, ?)`,
+      ) VALUES (1, ?, ?, ?, ?, ?, ?, 1, 4, 2, 2, 3, 5, 5, ?, ?)`,
       [
-        'All India Inter NIT Athletics Meet',
-        String(now.getFullYear()),
+        'All India Inter NIT Calicut 26-27',
+        '26-27',
         'National Institute of Technology Calicut',
         'December 18 - 21, 2026',
         'NITC Physical Education Grounds & Track, Kozhikode',
@@ -132,22 +152,43 @@ async function initializeDatabase() {
     console.log('Initialized default meet settings.');
   }
 
-  // Populate 32 NITs if missing
+  // Populate 32 NITs & both Athletics + Yoga submission rows if missing
   for (const nit of NIT_LIST) {
     const existing = await dbAsync.get('SELECT id FROM nits WHERE code = ?', [nit.code]);
+    const now = new Date().toISOString();
+    let nitRowId = existing?.id;
+
     if (!existing) {
-      const now = new Date().toISOString();
       const res = await dbAsync.run(
         `INSERT INTO nits (code, name, short_name, state, city, is_active, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
         [nit.code, nit.name, nit.shortName, nit.state, nit.city, now, now]
       );
-
-      await dbAsync.run(
-        `INSERT OR IGNORE INTO nit_submissions (nit_id, status, updated_at) VALUES (?, 'draft', ?)`,
-        [res.lastID, now]
-      );
+      nitRowId = res.lastID;
     }
+
+    await dbAsync.run(
+      `INSERT OR IGNORE INTO nit_submissions (nit_id, status, updated_at) VALUES (?, 'draft', ?)`,
+      [nitRowId, now]
+    );
+    await dbAsync.run(
+      `INSERT OR IGNORE INTO yoga_submissions (nit_id, status, updated_at) VALUES (?, 'draft', ?)`,
+      [nitRowId, now]
+    );
+  }
+
+  // Ensure any custom NITs also have yoga_submissions rows
+  const allNits = await dbAsync.all('SELECT id FROM nits');
+  const syncNow = new Date().toISOString();
+  for (const n of allNits) {
+    await dbAsync.run(
+      `INSERT OR IGNORE INTO nit_submissions (nit_id, status, updated_at) VALUES (?, 'draft', ?)`,
+      [n.id, syncNow]
+    );
+    await dbAsync.run(
+      `INSERT OR IGNORE INTO yoga_submissions (nit_id, status, updated_at) VALUES (?, 'draft', ?)`,
+      [n.id, syncNow]
+    );
   }
 
   // Populate Standard Events without creating duplicates for canonical matches

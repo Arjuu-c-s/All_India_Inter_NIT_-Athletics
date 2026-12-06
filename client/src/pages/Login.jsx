@@ -27,7 +27,7 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background athletic curves */}
+      {/* Background geometric motif */}
       <div className="absolute inset-0 opacity-10 pointer-events-none">
         <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
           <circle cx="20%" cy="50%" r="400" fill="none" stroke="#f59e0b" strokeWidth="2" />
@@ -44,14 +44,14 @@ export default function Login() {
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-600 mx-auto flex items-center justify-center shadow-lg shadow-amber-500/20 border border-amber-400/40">
             <Trophy className="w-9 h-9 text-white" />
           </div>
-          <h2 className="mt-4 text-2xl font-extrabold text-white tracking-tight">
-            All India Inter NIT Athletics Meet
+          <h2 className="mt-4 text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            All India Inter NIT Calicut 26-27
           </h2>
           <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-amber-400">
             Host: National Institute of Technology Calicut
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Official Registration Portal • Sports Council
+            Official Athletics & Yoga Registration Portal • Sports Council
           </p>
         </div>
 
@@ -112,13 +112,12 @@ export default function Login() {
           </form>
 
           {/* Policy notice */}
-          <div className="mt-5 p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-[11px] flex gap-2">
+          <div className="mt-5 p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-xs flex gap-2">
             <Info className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
             <div>
-              <span className="font-semibold text-slate-800">Controlled Access:</span> Public self-registration is closed. Credentials for each of the 32 NITs are created by the Meet Admin and distributed manually.
+              <span className="font-semibold text-slate-800">Controlled Access:</span> Public self-registration is closed. Credentials for each participating NIT are created by the Meet Administrator and distributed directly.
             </div>
           </div>
-
         </div>
       </div>
     </div>

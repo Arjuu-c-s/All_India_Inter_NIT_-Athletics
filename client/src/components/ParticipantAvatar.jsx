@@ -3,12 +3,13 @@ import { User } from 'lucide-react';
 import { getAuthHeaders } from '../services/api';
 
 /**
- * Displays an authenticated passport-size participant photo or a clean placeholder
- * when no photo has been uploaded.
+ * Displays an authenticated passport-size photo (from any secure API endpoint)
+ * or a clean silhouette placeholder when no photo has been uploaded.
  */
 export default function ParticipantAvatar({
   participantId,
   hasPhoto,
+  photoPath = null,
   name = 'Athlete',
   size = 'sm', // 'sm' | 'md' | 'card'
   refreshKey = ''
@@ -16,11 +17,13 @@ export default function ParticipantAvatar({
   const [objectUrl, setObjectUrl] = useState(null);
   const [failed, setFailed] = useState(false);
 
+  const resolvedUrl = photoPath || (participantId ? `/api/participants/${participantId}/photo` : null);
+
   useEffect(() => {
     let active = true;
     let currentUrl = null;
 
-    if (!participantId || !hasPhoto) {
+    if (!resolvedUrl || !hasPhoto) {
       setObjectUrl(null);
       setFailed(false);
       return;
@@ -28,7 +31,7 @@ export default function ParticipantAvatar({
 
     async function fetchPhoto() {
       try {
-        const res = await fetch(`/api/participants/${participantId}/photo`, {
+        const res = await fetch(resolvedUrl, {
           headers: getAuthHeaders(false)
         });
         if (!res.ok) throw new Error('Photo load failed');
@@ -53,7 +56,7 @@ export default function ParticipantAvatar({
         URL.revokeObjectURL(currentUrl);
       }
     };
-  }, [participantId, hasPhoto, refreshKey]);
+  }, [resolvedUrl, hasPhoto, refreshKey]);
 
   const sizeClasses = {
     sm: 'w-8 h-10 rounded',

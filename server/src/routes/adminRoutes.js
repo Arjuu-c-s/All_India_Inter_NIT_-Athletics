@@ -644,9 +644,11 @@ router.post('/reset-meet-fresh', requireRole('admin'), async (req, res, next) =>
       });
     }
 
-    // 1. Delete all registrations, participant photos, and participants
+    // 1. Delete all Athletics + Yoga participants, officials, and photos
     const photos = await dbAsync.all('SELECT photo_filename FROM participants WHERE photo_filename IS NOT NULL');
-    for (const p of photos) {
+    const yogaPhotos = await dbAsync.all('SELECT photo_filename FROM yoga_participants WHERE photo_filename IS NOT NULL');
+    const officialPhotos = await dbAsync.all('SELECT photo_filename FROM sport_officials WHERE photo_filename IS NOT NULL');
+    for (const p of [...photos, ...yogaPhotos, ...officialPhotos]) {
       const safeName = path.basename(p.photo_filename);
       const fullPath = path.join(config.photosDir, safeName);
       if (fs.existsSync(fullPath)) {
@@ -655,6 +657,8 @@ router.post('/reset-meet-fresh', requireRole('admin'), async (req, res, next) =>
     }
     await dbAsync.run('DELETE FROM registrations');
     await dbAsync.run('DELETE FROM participants');
+    await dbAsync.run('DELETE FROM yoga_participants');
+    await dbAsync.run('DELETE FROM sport_officials');
 
     // 2. Clean legacy document_uploads if table exists
     const legacyDocTable = await dbAsync.get(
@@ -677,6 +681,10 @@ router.post('/reset-meet-fresh', requireRole('admin'), async (req, res, next) =>
     const now = new Date().toISOString();
     await dbAsync.run(
       "UPDATE nit_submissions SET status = 'draft', submitted_at = NULL, submitted_by = NULL, admin_notes = NULL, updated_at = ?",
+      [now]
+    );
+    await dbAsync.run(
+      "UPDATE yoga_submissions SET status = 'draft', submitted_at = NULL, submitted_by = NULL, admin_notes = NULL, updated_at = ?",
       [now]
     );
 

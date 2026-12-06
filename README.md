@@ -233,7 +233,6 @@ npm run create-admin
 ```
 Or pass CLI arguments directly:
 ```powershell
-node server/src/scripts/createAdmin.js --username admin --password "AdminPass@2026" --email "sports@nitc.ac.in"
 ```
 
 ### 7. Seed Demo Data (Optional for Immediate Testing)
@@ -331,4 +330,3 @@ server {
 **Organizing Secretary:** Department of Physical Education, National Institute of Technology Calicut  
 **Support:** sports_council@nitc.ac.in
 "# All_India_Inter_NIT_Athletics" 
-"# All_India_Inter_NIT_-Athletics" 
