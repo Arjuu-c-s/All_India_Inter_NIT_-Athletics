@@ -315,6 +315,4 @@ server {
 ```
 
 ---
-**Organizing Secretary:** Department of Physical Education, National Institute of Technology Calicut  
-**Support:** sports_council@nitc.ac.in
 "# All_India_Inter_NIT_Athletics" 
