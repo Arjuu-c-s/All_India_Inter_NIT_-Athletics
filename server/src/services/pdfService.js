@@ -3,12 +3,24 @@ const fs = require('fs');
 const path = require('path');
 const { sortEvents } = require('./eventOrderService');
 
-function formatMeetHeading(settings) {
-  const raw = (settings?.meet_name || 'All India Inter NIT Calicut 26-27').trim();
-  if (raw.toLowerCase().startsWith('all india inter nit athletics meet')) {
-    return 'All India Inter NIT Calicut 26-27';
-  }
-  return raw;
+const MASTHEAD = {
+  line1: 'NIT CALICUT',
+  line2: 'All India Inter NIT Calicut 26-27',
+  line3: 'February 9 to 11'
+};
+
+function formatMeetHeading() {
+  return 'All India Inter NIT Athletics & Yoga 2026-27';
+}
+
+function drawPdfMastheadBanner(doc, bgHex = '#0f273d', line3Hex = '#fbbf24') {
+  doc.rect(40, 40, 515, 58).fill(bgHex);
+  doc.fillColor('#cbd5e1').fontSize(8.5).font('Helvetica-Bold')
+    .text(MASTHEAD.line1, 50, 48, { align: 'center', width: 495 });
+  doc.fillColor('#FFFFFF').fontSize(13).font('Helvetica-Bold')
+    .text(MASTHEAD.line2, 50, 60, { align: 'center', width: 495 });
+  doc.fillColor(line3Hex).fontSize(9.5).font('Helvetica-Bold')
+    .text(MASTHEAD.line3, 50, 78, { align: 'center', width: 495 });
 }
 
 /**
@@ -37,18 +49,10 @@ function generateEventPdf({ event, participants, settings }) {
         timeStyle: 'medium'
       }) + ' IST';
 
-      const meetTitle = formatMeetHeading(settings).toUpperCase();
-      const hostName = (settings?.host_institute || 'National Institute of Technology Calicut').toUpperCase();
       const categoryLabel = event.category === 'M' ? 'Men' : 'Women';
 
-      // Header Banner
-      doc.rect(40, 40, 515, 60).fill('#0f273d');
-      doc.fillColor('#FFFFFF').fontSize(13).font('Helvetica-Bold')
-        .text(meetTitle, 50, 50, { align: 'center', width: 495 });
-      doc.fontSize(9.5).font('Helvetica')
-        .text(`HOST: ${hostName}`, 50, 67, { align: 'center', width: 495 });
-      doc.fontSize(8.5).fillColor('#94c0df')
-        .text('ATHLETICS EVENT START LIST / PARTICIPANT REPORT', 50, 82, { align: 'center', width: 495 });
+      // Shared three-line masthead banner (only the three lines)
+      drawPdfMastheadBanner(doc, '#0f273d', '#fbbf24');
 
       doc.fillColor('#111827');
 
@@ -101,7 +105,7 @@ function generateEventPdf({ event, participants, settings }) {
             doc.font('Helvetica-Oblique').fillColor('#b91c1c').text('Unassigned', 80, currentY + 6);
           }
 
-          const displayName = event.type === 'relay' && p.is_reserve ? `${p.name} (Reserve)` : p.name;
+          const displayName = p.name;
           doc.font('Helvetica-Bold').fillColor('#1e293b').text(displayName, 175, currentY + 6, { width: 180, ellipsis: true });
           doc.font('Helvetica').fillColor('#334155').text(p.nit_short_name || p.nit_name, 365, currentY + 6, { width: 182, ellipsis: true });
 
@@ -152,16 +156,8 @@ function generateInstitutePdf({ nit, participants, settings }) {
         timeStyle: 'medium'
       }) + ' IST';
 
-      const meetTitle = formatMeetHeading(settings).toUpperCase();
-      const hostName = (settings?.host_institute || 'National Institute of Technology Calicut').toUpperCase();
-
-      doc.rect(40, 40, 515, 60).fill('#0f273d');
-      doc.fillColor('#FFFFFF').fontSize(13).font('Helvetica-Bold')
-        .text(meetTitle, 50, 50, { align: 'center', width: 495 });
-      doc.fontSize(9.5).font('Helvetica')
-        .text(`HOST: ${hostName}`, 50, 67, { align: 'center', width: 495 });
-      doc.fontSize(8.5).fillColor('#94c0df')
-        .text('OFFICIAL ATHLETICS INSTITUTE DELEGATION ENTRY LIST', 50, 82, { align: 'center', width: 495 });
+      // Shared three-line masthead banner (only the three lines; no OFFICIAL ATHLETICS... heading)
+      drawPdfMastheadBanner(doc, '#0f273d', '#fbbf24');
 
       let currentY = 115;
       doc.rect(40, currentY, 515, 52).strokeColor('#cbd5e1').fillAndStroke('#f8fafc', '#cbd5e1');
@@ -198,7 +194,7 @@ function generateInstitutePdf({ nit, participants, settings }) {
         participants.forEach((p, index) => {
           const sortedEvs = sortEvents(p.events || []);
           const eventListText = sortedEvs.length > 0
-            ? sortedEvs.map(e => `${e.name}${e.is_reserve ? ' (R)' : ''}`).join(', ')
+            ? sortedEvs.map(e => e.name).join(', ')
             : 'No events selected';
 
           const eventTextHeight = doc.heightOfString(eventListText, { width: 225, fontSize: 8 });
@@ -274,16 +270,8 @@ function generateYogaInstitutePdf({ nit, participants, settings }) {
         timeStyle: 'medium'
       }) + ' IST';
 
-      const meetTitle = formatMeetHeading(settings).toUpperCase();
-      const hostName = (settings?.host_institute || 'National Institute of Technology Calicut').toUpperCase();
-
-      doc.rect(40, 40, 515, 60).fill('#134e4a');
-      doc.fillColor('#FFFFFF').fontSize(13).font('Helvetica-Bold')
-        .text(meetTitle, 50, 50, { align: 'center', width: 495 });
-      doc.fontSize(9.5).font('Helvetica')
-        .text(`HOST: ${hostName}`, 50, 67, { align: 'center', width: 495 });
-      doc.fontSize(8.5).fillColor('#99f6e4')
-        .text('OFFICIAL YOGA INSTITUTE DELEGATION ENTRY LIST', 50, 82, { align: 'center', width: 495 });
+      // Shared three-line masthead banner (only the three lines)
+      drawPdfMastheadBanner(doc, '#134e4a', '#99f6e4');
 
       let currentY = 115;
       doc.rect(40, currentY, 515, 52).strokeColor('#cbd5e1').fillAndStroke('#f8fafc', '#cbd5e1');
@@ -307,7 +295,7 @@ function generateYogaInstitutePdf({ nit, participants, settings }) {
         doc.text('Participant Name', 80, y + 6);
         doc.text('Category', 255, y + 6);
         doc.text('Date of Birth', 325, y + 6);
-        doc.text('Athlete ID', 420, y + 6);
+        doc.text('Institute ID / Roll No', 415, y + 6);
         return y + 22;
       }
 
@@ -332,7 +320,7 @@ function generateYogaInstitutePdf({ nit, participants, settings }) {
           doc.font('Helvetica-Bold').text(p.name || '', 80, currentY + 6, { width: 168, ellipsis: true });
           doc.font('Helvetica').fillColor('#475569').text(p.gender === 'M' ? 'Men' : 'Women', 255, currentY + 6);
           doc.text(p.date_of_birth || '—', 325, currentY + 6, { width: 85 });
-          doc.font('Helvetica-Bold').fillColor('#0f273d').text(p.athlete_id || '—', 420, currentY + 6, { width: 125, ellipsis: true });
+          doc.font('Helvetica-Bold').fillColor('#0f273d').text(p.athlete_id || '—', 415, currentY + 6, { width: 130, ellipsis: true });
 
           doc.strokeColor('#e2e8f0').lineWidth(0.5).moveTo(40, currentY + 22).lineTo(555, currentY + 22).stroke();
           currentY += 22;
@@ -474,29 +462,30 @@ function drawUnifiedIdCard(doc, {
 
   // Dynamic diagonal athletic racing ribbons on right edge of header (keeps left logo zone pure white)
   doc.polygon(
-    [x + w - 42, y + 6.5],
+    [x + w - 48, y + 6.5],
     [x + w, y + 6.5],
     [x + w, y + headerH],
-    [x + w - 64, y + headerH]
+    [x + w - 70, y + headerH]
   ).fill(theme.primary);
   doc.polygon(
-    [x + w - 47, y + 6.5],
-    [x + w - 42, y + 6.5],
-    [x + w - 64, y + headerH],
-    [x + w - 69, y + headerH]
+    [x + w - 53, y + 6.5],
+    [x + w - 48, y + 6.5],
+    [x + w - 70, y + headerH],
+    [x + w - 75, y + headerH]
   ).fill(theme.secondary);
   doc.polygon(
-    [x + w - 50.5, y + 6.5],
-    [x + w - 47.5, y + 6.5],
-    [x + w - 69.5, y + headerH],
-    [x + w - 72.5, y + headerH]
+    [x + w - 56.5, y + 6.5],
+    [x + w - 53.5, y + 6.5],
+    [x + w - 75.5, y + headerH],
+    [x + w - 78.5, y + headerH]
   ).fill(theme.highlight);
 
-  // Sport label rotated/set cleanly in right navy wedge
-  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(6.5)
-    .text(sportLabel.toUpperCase(), x + w - 48, y + 23, { width: 42, align: 'right' });
-  doc.fillColor(theme.highlight).font('Helvetica-Bold').fontSize(5.2)
-    .text(isOfficial ? 'OFFICIAL' : 'MEET PASS', x + w - 52, y + 32, { width: 46, align: 'right' });
+  // Person role at top-right of card: PARTICIPANT | MANAGER | STAFF
+  const topRightRole = isOfficial ? (isManager ? 'MANAGER' : 'STAFF') : 'PARTICIPANT';
+  doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(6)
+    .text(topRightRole, x + w - 62, y + 20, { width: 56, align: 'right' });
+  doc.fillColor(theme.highlight).font('Helvetica-Bold').fontSize(5)
+    .text(sportLabel.toUpperCase(), x + w - 54, y + 30.5, { width: 48, align: 'right' });
 
   // Bottom border line of header
   doc.strokeColor('#cbd5e1').lineWidth(0.75).moveTo(x, y + headerH).lineTo(x + w, y + headerH).stroke();
@@ -521,25 +510,22 @@ function drawUnifiedIdCard(doc, {
     }
   }
 
-  const headTextX = hasLogo ? x + 43 : x + 12;
-  const headTextW = hasLogo ? w - 108 : w - 76;
+  const headTextX = hasLogo ? x + 42 : x + 10;
+  const headTextW = hasLogo ? w - 114 : w - 82;
 
-  doc.fillColor(theme.primary).font('Helvetica-Bold').fontSize(8.5)
-    .text('NIT CALICUT', headTextX, y + 9.5, { width: headTextW, align: hasLogo ? 'left' : 'center' });
-  doc.fillColor('#1e3a8a').font('Helvetica-Bold').fontSize(7.5)
-    .text('AIINIT CALICUT 26-27', headTextX, y + 20, { width: headTextW, align: hasLogo ? 'left' : 'center' });
-
-  // Clean Sport Accreditation Pill (NO "TEMPORARY ID CARD")
-  const pillW = Math.min(82, headTextW);
-  doc.roundedRect(headTextX, y + 31, pillW, 11, 2.5).fill(theme.primary);
-  doc.fillColor(theme.highlight).font('Helvetica-Bold').fontSize(6)
-    .text(`${theme.passTag} • ID CARD`, headTextX + 3, y + 33.8, { width: pillW - 6, align: 'center' });
+  // Shared 3-line masthead ONLY (no extra sport/ID-card box)
+  doc.fillColor('#475569').font('Helvetica-Bold').fontSize(6.5)
+    .text(MASTHEAD.line1, headTextX, y + 9, { width: headTextW, align: hasLogo ? 'left' : 'center' });
+  doc.fillColor(theme.primary).font('Helvetica-Bold').fontSize(7.6)
+    .text(MASTHEAD.line2, headTextX, y + 18, { width: headTextW, align: hasLogo ? 'left' : 'center', ellipsis: true });
+  doc.fillColor('#1e3a8a').font('Helvetica-Bold').fontSize(6.5)
+    .text(MASTHEAD.line3, headTextX, y + 29, { width: headTextW, align: hasLogo ? 'left' : 'center' });
 
   // Left: Sport-Framed Passport Photo Holder
   const photoX = x + 14;
-  const photoY = y + headerH + 10;
+  const photoY = y + headerH + (isYoga ? 16 : 10);
   const photoW = 68;
-  const photoH = 84;
+  const photoH = isYoga ? 92 : 84;
 
   doc.rect(photoX - 1.5, photoY - 1.5, photoW + 3, photoH + 3).fillAndStroke('#ffffff', '#cbd5e1');
   doc.rect(photoX, photoY, photoW, photoH).fillAndStroke('#f8fafc', '#94a3b8');
@@ -578,7 +564,7 @@ function drawUnifiedIdCard(doc, {
   const infoW = w - (photoW + 36);
   let infoY = photoY - 1;
 
-  const nameHeading = isOfficial ? 'OFFICIAL NAME' : 'CANDIDATE NAME';
+  const nameHeading = 'NAME';
   doc.fillColor(theme.secondary).font('Helvetica-Bold').fontSize(6)
     .text(nameHeading, infoX, infoY);
   infoY += 8;
@@ -606,73 +592,56 @@ function drawUnifiedIdCard(doc, {
       .text(`Sport: ${sportLabel}  |  ${nit?.code || ''}`, infoX, infoY, { width: infoW });
   }
 
-  // Bottom highlight bar with angled racing split:
-  // - Athletics: Bib Number
-  // - Yoga: Athlete ID (NO Bib Number!)
-  // - Official: Designation MANAGER / STAFF (NO Bib Number!)
-  const barX = x + 14;
-  const barY = y + h - 55;
-  const barW = w - 26;
-  const barH = 26;
+  // Bottom highlight bar (ONLY for Athletics Bib Number and Official Designation; omitted completely on Yoga ID cards)
+  if (cardType !== 'yoga') {
+    const barX = x + 14;
+    const barY = y + h - 46;
+    const barW = w - 26;
+    const barH = 26;
 
-  doc.save();
-  doc.roundedRect(barX, barY, barW, barH, 4.5).clip();
-  doc.rect(barX, barY, barW, barH).fill(theme.barBg);
+    doc.save();
+    doc.roundedRect(barX, barY, barW, barH, 4.5).clip();
+    doc.rect(barX, barY, barW, barH).fill(theme.barBg);
 
-  // Slanted left zone + athletic accent stripe dividing label from credential value
-  doc.polygon(
-    [barX, barY],
-    [barX + 90, barY],
-    [barX + 78, barY + barH],
-    [barX, barY + barH]
-  ).fill(theme.labelBg);
-  doc.polygon(
-    [barX + 90, barY],
-    [barX + 93.5, barY],
-    [barX + 81.5, barY + barH],
-    [barX + 78, barY + barH]
-  ).fill(theme.highlight);
-  doc.restore();
+    doc.polygon(
+      [barX, barY],
+      [barX + 90, barY],
+      [barX + 78, barY + barH],
+      [barX, barY + barH]
+    ).fill(theme.labelBg);
+    doc.polygon(
+      [barX + 90, barY],
+      [barX + 93.5, barY],
+      [barX + 81.5, barY + barH],
+      [barX + 78, barY + barH]
+    ).fill(theme.highlight);
+    doc.restore();
 
-  doc.roundedRect(barX, barY, barW, barH, 4.5).strokeColor(theme.barBorder).lineWidth(0.75).stroke();
+    doc.roundedRect(barX, barY, barW, barH, 4.5).strokeColor(theme.barBorder).lineWidth(0.75).stroke();
 
-  if (cardType === 'athletics') {
-    doc.fillColor(theme.barLabel).font('Helvetica-Bold').fontSize(6.5)
-      .text('BIB NUMBER', barX + 9, barY + 9);
+    if (cardType === 'athletics') {
+      doc.fillColor(theme.barLabel).font('Helvetica-Bold').fontSize(6.5)
+        .text('BIB NUMBER', barX + 9, barY + 9);
 
-    const bibText = record.chess_number || 'UNASSIGNED';
-    doc.fillColor(record.chess_number ? '#fbbf24' : '#fca5a5')
-      .font('Helvetica-Bold')
-      .fontSize(record.chess_number ? 13 : 9.5)
-      .text(bibText, barX + 96, barY + (record.chess_number ? 6 : 8.5), {
-        width: barW - 104,
-        align: 'right',
-        ellipsis: true
-      });
-  } else if (cardType === 'yoga') {
-    doc.fillColor(theme.barLabel).font('Helvetica-Bold').fontSize(6.5)
-      .text('ATHLETE ID', barX + 9, barY + 9);
-    doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(10.5)
-      .text(record.athlete_id || '—', barX + 96, barY + 7.5, {
-        width: barW - 104,
-        align: 'right',
-        ellipsis: true
-      });
-  } else {
-    doc.fillColor(theme.barLabel).font('Helvetica-Bold').fontSize(6.5)
-      .text('DESIGNATION', barX + 9, barY + 9);
-    doc.fillColor(isManager ? '#fbbf24' : '#ffffff').font('Helvetica-Bold').fontSize(11)
-      .text(isManager ? 'MANAGER' : 'STAFF', barX + 96, barY + 7.5, {
-        width: barW - 104,
-        align: 'right'
-      });
+      const bibText = record.chess_number || 'UNASSIGNED';
+      doc.fillColor(record.chess_number ? '#fbbf24' : '#fca5a5')
+        .font('Helvetica-Bold')
+        .fontSize(record.chess_number ? 13 : 9.5)
+        .text(bibText, barX + 96, barY + (record.chess_number ? 6 : 8.5), {
+          width: barW - 104,
+          align: 'right',
+          ellipsis: true
+        });
+    } else {
+      doc.fillColor(theme.barLabel).font('Helvetica-Bold').fontSize(6.5)
+        .text('DESIGNATION', barX + 9, barY + 9);
+      doc.fillColor(isManager ? '#fbbf24' : '#ffffff').font('Helvetica-Bold').fontSize(11)
+        .text(isManager ? 'MANAGER' : 'STAFF', barX + 96, barY + 7.5, {
+          width: barW - 104,
+          align: 'right'
+        });
+    }
   }
-
-  // Footer verification strip (NO 2026, NO TEMPORARY)
-  const footerY = y + h - 24;
-  doc.strokeColor('#e2e8f0').lineWidth(0.5).moveTo(x + 14, footerY).lineTo(x + w - 12, footerY).stroke();
-  doc.fillColor('#64748b').font('Helvetica-Bold').fontSize(6)
-    .text('ALL INDIA INTER NIT MEET  •  OFFICIAL VERIFICATION PASS  •  NIT CALICUT', x + 12, footerY + 6, { width: w - 20, align: 'center' });
 
   doc.restore();
 }
@@ -701,14 +670,18 @@ function renderCardSheet({ records, nit, cardType, sportLabel, photosDir, logoPa
 
       if (singleCard && records.length === 1) {
         const cardW = 280;
-        const cardH = 225;
+        const cardH = 220;
         const startX = (595 - cardW) / 2;
-        const startY = 90;
+        const startY = 100;
 
-        doc.fontSize(11).font('Helvetica-Bold').fillColor('#0f273d')
-          .text(`AIINIT CALICUT 26-27 — ${sheetSubtitle}`, 40, 42, { align: 'center', width: 515 });
-        doc.fontSize(8.5).font('Helvetica').fillColor('#64748b')
-          .text('Print at 100% scale and cut along the card border.', 40, 58, { align: 'center', width: 515 });
+        doc.fontSize(8.5).font('Helvetica-Bold').fillColor('#475569')
+          .text(MASTHEAD.line1, 40, 32, { align: 'center', width: 515 });
+        doc.fontSize(12.5).font('Helvetica-Bold').fillColor('#0f273d')
+          .text(MASTHEAD.line2, 40, 44, { align: 'center', width: 515 });
+        doc.fontSize(9.5).font('Helvetica-Bold').fillColor('#1e3a8a')
+          .text(MASTHEAD.line3, 40, 61, { align: 'center', width: 515 });
+        doc.fontSize(8).font('Helvetica').fillColor('#64748b')
+          .text('Print at 100% scale and cut along the card border.', 40, 78, { align: 'center', width: 515 });
 
         drawUnifiedIdCard(doc, {
           record: records[0],
@@ -729,18 +702,22 @@ function renderCardSheet({ records, nit, cardType, sportLabel, photosDir, logoPa
 
       // Batch grid: 2 columns x 3 rows = 6 cards per A4 page
       const cardW = 254;
-      const cardH = 220;
+      const cardH = 216;
       const colGap = 17;
-      const rowGap = 16;
+      const rowGap = 14;
       const startX = 35;
-      const startY = 76;
+      const startY = 82;
 
       function drawSheetHeader() {
-        doc.fillColor('#0f273d').font('Helvetica-Bold').fontSize(11)
-          .text(`AIINIT CALICUT 26-27 — ${sheetSubtitle}`, 35, 28, { width: 525 });
+        doc.fillColor('#475569').font('Helvetica-Bold').fontSize(8)
+          .text(MASTHEAD.line1, 35, 22, { width: 320 });
+        doc.fillColor('#0f273d').font('Helvetica-Bold').fontSize(11.5)
+          .text(MASTHEAD.line2, 35, 32, { width: 320 });
+        doc.fillColor('#1e3a8a').font('Helvetica-Bold').fontSize(8.5)
+          .text(MASTHEAD.line3, 35, 47, { width: 320 });
         doc.fillColor('#475569').font('Helvetica').fontSize(8.5)
-          .text(`Institute: ${nit.name} (${nit.code})  |  Total Cards: ${records.length}`, 35, 44, { width: 525 });
-        doc.strokeColor('#cbd5e1').lineWidth(0.75).moveTo(35, 60).lineTo(560, 60).stroke();
+          .text(`${nit.name} (${nit.code})  |  Total Cards: ${records.length}`, 300, 47, { width: 260, align: 'right' });
+        doc.strokeColor('#cbd5e1').lineWidth(0.75).moveTo(35, 65).lineTo(560, 65).stroke();
       }
 
       drawSheetHeader();
@@ -775,7 +752,7 @@ function renderCardSheet({ records, nit, cardType, sportLabel, photosDir, logoPa
       for (let i = 0; i < pages.count; i++) {
         doc.switchToPage(i);
         doc.fontSize(8).font('Helvetica').fillColor('#64748b')
-          .text(`Official ID Cards • ${nit.short_name || nit.name}`, 35, 804);
+          .text(`${formatMeetHeading()} • ${nit.short_name || nit.name}`, 35, 804);
         doc.text(`Page ${i + 1} of ${pages.count}`, 450, 804, { align: 'right', width: 110 });
       }
 

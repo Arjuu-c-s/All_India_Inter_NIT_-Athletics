@@ -129,7 +129,7 @@ export default function UserAccountsPage() {
       <div className="bg-slate-900 rounded-2xl p-6 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-slate-800">
         <div>
           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-            MAIN ADMIN ACCESS ONLY • ALL INDIA INTER NIT CALICUT 26-27
+            MAIN ADMIN ACCESS ONLY • ALL INDIA INTER NIT ATHLETICS & YOGA 2026-27
           </span>
           <h1 className="text-xl sm:text-2xl font-extrabold text-white mt-1">
             User Accounts & Security Console

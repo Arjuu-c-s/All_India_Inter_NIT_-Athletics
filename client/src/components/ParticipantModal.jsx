@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useRef } from 'react';
-import { User, AlertTriangle, X, Upload, Trash2, Camera } from 'lucide-react';
+import { User, AlertTriangle, X, Upload, Camera } from 'lucide-react';
 import { api } from '../services/api';
 import ParticipantAvatar from './ParticipantAvatar';
 
@@ -38,10 +38,9 @@ export default function ParticipantModal({
   const [gender, setGender] = useState('M');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [athleteId, setAthleteId] = useState('');
-  const [selectedEvents, setSelectedEvents] = useState([]); // array of { eventId, isReserve }
+  const [selectedEvents, setSelectedEvents] = useState([]); // array of { eventId }
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState(null);
-  const [removeExistingPhoto, setRemoveExistingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -50,14 +49,13 @@ export default function ParticipantModal({
 
   useEffect(() => {
     if (participant) {
-      setName(participant.name || '');
+      setName(String(participant.name || '').toUpperCase());
       setGender(participant.gender || 'M');
       setDateOfBirth(participant.date_of_birth || '');
-      setAthleteId(participant.athlete_id || '');
+      setAthleteId(String(participant.athlete_id || '').toUpperCase());
       setSelectedEvents(
         (participant.events || []).map((e) => ({
-          eventId: e.eventId || e.id,
-          isReserve: Boolean(e.isReserve || e.is_reserve)
+          eventId: e.eventId || e.id
         }))
       );
     } else {
@@ -68,7 +66,6 @@ export default function ParticipantModal({
       setSelectedEvents([]);
     }
     setPhotoFile(null);
-    setRemoveExistingPhoto(false);
     setPhotoError(null);
     setError(null);
 
@@ -133,22 +130,6 @@ export default function ParticipantModal({
     const url = URL.createObjectURL(file);
     setPhotoFile(file);
     setPhotoPreviewUrl(url);
-    setRemoveExistingPhoto(false);
-  }
-
-  function handleClearPhoto() {
-    if (photoPreviewUrl) {
-      URL.revokeObjectURL(photoPreviewUrl);
-    }
-    setPhotoPreviewUrl(null);
-    setPhotoFile(null);
-    setPhotoError(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-    if (participant?.hasPhoto) {
-      setRemoveExistingPhoto(true);
-    }
   }
 
   function toggleIndividualEvent(eventId) {
@@ -162,22 +143,16 @@ export default function ParticipantModal({
         return;
       }
       setError(null);
-      setSelectedEvents([...selectedEvents, { eventId, isReserve: false }]);
+      setSelectedEvents([...selectedEvents, { eventId }]);
     }
   }
 
-  function toggleRelayEvent(eventId, isReserve = false) {
-    const existingIndex = selectedEvents.findIndex((s) => s.eventId === eventId);
-    if (existingIndex >= 0) {
-      if (selectedEvents[existingIndex].isReserve === isReserve) {
-        setSelectedEvents(selectedEvents.filter((s) => s.eventId !== eventId));
-      } else {
-        const updated = [...selectedEvents];
-        updated[existingIndex] = { eventId, isReserve };
-        setSelectedEvents(updated);
-      }
+  function toggleRelayEvent(eventId) {
+    const isSelected = selectedEvents.some((s) => s.eventId === eventId);
+    if (isSelected) {
+      setSelectedEvents(selectedEvents.filter((s) => s.eventId !== eventId));
     } else {
-      setSelectedEvents([...selectedEvents, { eventId, isReserve }]);
+      setSelectedEvents([...selectedEvents, { eventId }]);
     }
   }
 
@@ -187,27 +162,46 @@ export default function ParticipantModal({
     setError(null);
   }
 
+  const hasVisiblePhoto = Boolean(photoPreviewUrl || participant?.hasPhoto);
+
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!name.trim()) return;
+    setError(null);
+
+    const cleanName = name.trim().toUpperCase();
+    const cleanAthleteId = athleteId.trim().toUpperCase();
+
+    if (!cleanName) {
+      setError('Participant Name is required.');
+      return;
+    }
+    if (!dateOfBirth) {
+      setError('Date of Birth is required.');
+      return;
+    }
+    if (!cleanAthleteId) {
+      setError('Institute ID / Roll No is required.');
+      return;
+    }
+    if (!hasVisiblePhoto) {
+      setError('Passport-size Photo is required for every Athletics participant.');
+      return;
+    }
 
     setLoading(true);
-    setError(null);
 
     const formData = new FormData();
     if (nitId) {
       formData.append('nitId', String(nitId));
     }
-    formData.append('name', name.trim());
+    formData.append('name', cleanName);
     formData.append('gender', gender);
-    formData.append('dateOfBirth', dateOfBirth || '');
-    formData.append('athleteId', athleteId ? athleteId.trim() : '');
+    formData.append('dateOfBirth', dateOfBirth);
+    formData.append('athleteId', cleanAthleteId);
     formData.append('eventSelections', JSON.stringify(selectedEvents));
 
     if (photoFile) {
       formData.append('photo', photoFile);
-    } else if (participant && removeExistingPhoto) {
-      formData.append('removePhoto', 'true');
     }
 
     try {
@@ -228,8 +222,6 @@ export default function ParticipantModal({
       setLoading(false);
     }
   }
-
-  const hasVisiblePhoto = Boolean(photoPreviewUrl || (participant?.hasPhoto && !removeExistingPhoto));
 
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center p-4 backdrop-blur-sm pt-10 bg-slate-900/60 overflow-y-auto">
@@ -255,7 +247,7 @@ export default function ParticipantModal({
             </div>
           )}
 
-          {/* Optional Passport Photo Upload */}
+          {/* Mandatory Passport Photo Upload */}
           <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center gap-4">
             <div className="flex-shrink-0">
               {photoPreviewUrl ? (
@@ -264,7 +256,7 @@ export default function ParticipantModal({
                   alt="Selected passport preview"
                   className="w-20 h-24 object-cover rounded-md border-2 border-nitc-500 shadow-sm bg-white"
                 />
-              ) : participant?.hasPhoto && !removeExistingPhoto ? (
+              ) : participant?.hasPhoto ? (
                 <ParticipantAvatar
                   participantId={participant.id}
                   hasPhoto={true}
@@ -273,10 +265,10 @@ export default function ParticipantModal({
                   refreshKey={participant.updated_at}
                 />
               ) : (
-                <div className="w-20 h-24 rounded-md border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center text-slate-400">
+                <div className="w-20 h-24 rounded-md border-2 border-dashed border-rose-300 bg-white flex flex-col items-center justify-center text-rose-400">
                   <Camera className="w-6 h-6 mb-1" />
                   <span className="text-[9px] font-bold uppercase tracking-wider text-center px-1">
-                    No Photo
+                    Required *
                   </span>
                 </div>
               )}
@@ -284,10 +276,10 @@ export default function ParticipantModal({
 
             <div className="flex-1 text-center sm:text-left space-y-1.5">
               <div className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                Passport-Size Photograph (Optional)
+                Passport-Size Photograph *
               </div>
               <p className="text-[11px] text-slate-500">
-                Used on the Participant ID Card. Upload a clear passport-size JPG or PNG (max 2 MB).
+                Mandatory for registration & ID Cards. Upload a clear passport-size JPG or PNG (max 2 MB).
               </p>
 
               <input
@@ -307,17 +299,6 @@ export default function ParticipantModal({
                   <Upload className="w-3.5 h-3.5 text-nitc-600" />
                   {hasVisiblePhoto ? 'Replace Photo' : 'Upload Photo'}
                 </button>
-
-                {hasVisiblePhoto && (
-                  <button
-                    type="button"
-                    onClick={handleClearPhoto}
-                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Remove Photo
-                  </button>
-                )}
 
                 {photoFile && (
                   <span className="text-[11px] font-mono text-emerald-700 font-medium">
@@ -342,9 +323,9 @@ export default function ParticipantModal({
                 type="text"
                 required
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Rahul Sharma"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-nitc-500 font-medium"
+                onChange={(e) => setName(e.target.value.toUpperCase())}
+                placeholder="e.g. RAHUL SHARMA"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-nitc-500 font-medium uppercase"
               />
             </div>
 
@@ -380,10 +361,11 @@ export default function ParticipantModal({
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1">
-                Date of Birth (Optional)
+                Date of Birth *
               </label>
               <input
                 type="date"
+                required
                 value={dateOfBirth}
                 onChange={(e) => setDateOfBirth(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-nitc-500"
@@ -392,14 +374,15 @@ export default function ParticipantModal({
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1">
-                Student / Athlete ID (Optional)
+                Institute ID / Roll No *
               </label>
               <input
                 type="text"
+                required
                 value={athleteId}
-                onChange={(e) => setAthleteId(e.target.value)}
+                onChange={(e) => setAthleteId(e.target.value.toUpperCase())}
                 placeholder="e.g. NITC-24-ATH-01"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-nitc-500"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-nitc-500"
               />
             </div>
           </div>
@@ -463,51 +446,36 @@ export default function ParticipantModal({
                 Relay Events (Does NOT count toward the {limitCount}-event limit)
               </span>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                A candidate may participate solely in relay events without any individual events.
+                Each relay team must have at least 4 and at most 6 equal athletes before final submission.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
               {relayEvents.map((rev) => {
-                const currentRelaySel = selectedEvents.find((s) => s.eventId === rev.id);
-                const isSelected = Boolean(currentRelaySel);
-                const isReserve = currentRelaySel?.isReserve;
+                const isSelected = selectedEvents.some((s) => s.eventId === rev.id);
 
                 return (
-                  <div
+                  <label
                     key={rev.id}
-                    className={`p-3 rounded-lg border transition-colors ${
+                    className={`flex items-center justify-between gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
                       isSelected
-                        ? 'bg-amber-50/80 border-amber-300'
-                        : 'bg-slate-50 border-slate-200'
+                        ? 'bg-amber-50 border-amber-400 text-amber-950 font-semibold'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <div className="font-semibold text-xs text-slate-900">{rev.name}</div>
-                    <div className="flex gap-2 mt-2">
-                      <button
-                        type="button"
-                        onClick={() => toggleRelayEvent(rev.id, false)}
-                        className={`px-3 py-1 rounded text-xs font-semibold transition-colors border ${
-                          isSelected && !isReserve
-                            ? 'bg-amber-600 text-white border-amber-600'
-                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-                        }`}
-                      >
-                        Primary Runner
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleRelayEvent(rev.id, true)}
-                        className={`px-3 py-1 rounded text-xs font-semibold transition-colors border ${
-                          isSelected && isReserve
-                            ? 'bg-slate-800 text-white border-slate-800'
-                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-                        }`}
-                      >
-                        Reserve
-                      </button>
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleRelayEvent(rev.id)}
+                        className="rounded text-amber-600 focus:ring-amber-500"
+                      />
+                      <div>
+                        <div className="text-xs font-semibold text-slate-900">{rev.name}</div>
+                        <div className="text-[10px] text-slate-500">Relay Team Member (4–6/team)</div>
+                      </div>
                     </div>
-                  </div>
+                  </label>
                 );
               })}
             </div>
@@ -524,7 +492,7 @@ export default function ParticipantModal({
             </button>
             <button
               type="submit"
-              disabled={loading || !name.trim()}
+              disabled={loading || !name.trim() || !dateOfBirth || !athleteId.trim() || !hasVisiblePhoto}
               className="px-5 py-2 bg-nitc-600 hover:bg-nitc-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors flex items-center gap-1.5"
             >
               {loading ? 'Saving Candidate...' : participant ? 'Update Candidate' : 'Register Candidate'}

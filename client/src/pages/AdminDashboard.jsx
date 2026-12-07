@@ -2,7 +2,7 @@
 import {
   Users, Trophy, Award, Settings, FileText, FileSpreadsheet,
   Plus, Search, RefreshCw, Unlock, Download, CheckCircle,
-  AlertTriangle, Edit3, Trash2, BadgeCheck, UserCheck, Printer
+  AlertTriangle, Edit3, Trash2, BadgeCheck, UserCheck, Printer, RotateCcw
 } from 'lucide-react';
 import { api } from '../services/api';
 import StatusBadge from '../components/StatusBadge';
@@ -17,8 +17,8 @@ import ConfirmModal from '../components/ConfirmModal';
 /**
  * Athletics Operational Administration Portal (Main Admin & Sub-admin):
  * Holds Athletics Overview, Events Management, Participants & Bib Numbers,
- * Athletics Managers & Staff, Temporary ID Cards, PDF/Excel Reports,
- * and Athletics Rules & Limits (4 Athletics settings).
+ * Athletics Managers & Staff, ID Cards, PDF/Excel Reports,
+ * and Athletics Rules & Limits.
  */
 export default function AdminDashboard({ onSettingsUpdated }) {
   const [activeTab, setActiveTab] = useState('overview'); // overview, events, participants, officials, idcards, reports, rules
@@ -41,6 +41,8 @@ export default function AdminDashboard({ onSettingsUpdated }) {
   const [editingParticipant, setEditingParticipant] = useState(null);
   const [targetNitForParticipant, setTargetNitForParticipant] = useState(null);
   const [deleteParticipantTarget, setDeleteParticipantTarget] = useState(null);
+  const [unassignBibTarget, setUnassignBibTarget] = useState(null);
+  const [unassignLoading, setUnassignLoading] = useState(false);
 
   // Unlock / Reopen registration state
   const [isUnlockModalOpen, setIsUnlockModalOpen] = useState(false);
@@ -67,12 +69,10 @@ export default function AdminDashboard({ onSettingsUpdated }) {
   const [selectedReportNit, setSelectedReportNit] = useState('');
   const [nitReportData, setNitReportData] = useState(null);
 
-  // 4 Athletics-specific settings
+  // Athletics-specific settings (Relay team size is fixed at 6 equal participants)
   const [athleticsRulesForm, setAthleticsRulesForm] = useState({
     maxIndividualPerNit: 2,
-    maxNonRelayPerCandidate: 3,
-    relayRosterSize: 4,
-    relayReserveSlots: 2
+    maxNonRelayPerCandidate: 3
   });
 
   useEffect(() => {
@@ -108,9 +108,7 @@ export default function AdminDashboard({ onSettingsUpdated }) {
         setSettings(setRes.settings);
         setAthleticsRulesForm({
           maxIndividualPerNit: setRes.settings.maxIndividualPerNit || 2,
-          maxNonRelayPerCandidate: setRes.settings.maxNonRelayPerCandidate || 3,
-          relayRosterSize: setRes.settings.relayRosterSize || 4,
-          relayReserveSlots: setRes.settings.relayReserveSlots || 2
+          maxNonRelayPerCandidate: setRes.settings.maxNonRelayPerCandidate || 3
         });
       }
 
@@ -184,15 +182,36 @@ export default function AdminDashboard({ onSettingsUpdated }) {
     }
   }
 
+  async function handleConfirmUnassignBib() {
+    if (!unassignBibTarget) return;
+    setUnassignLoading(true);
+    setError(null);
+    try {
+      const res = await api.unassignBibNumber(unassignBibTarget.id);
+      if (res.success) {
+        notifySuccess(res.message);
+        setUnassignBibTarget(null);
+        await loadParticipants();
+        await loadAllData();
+        if (activeTab === 'idcards' && selectedIdCardNit) {
+          loadIdCardRoster(selectedIdCardNit);
+        }
+      }
+    } catch (err) {
+      setError(err.message);
+      setUnassignBibTarget(null);
+    } finally {
+      setUnassignLoading(false);
+    }
+  }
+
   async function handleSaveAthleticsRules(e) {
     e.preventDefault();
     setError(null);
     try {
       const res = await api.updateAthleticsSettings({
         maxIndividualPerNit: parseInt(athleticsRulesForm.maxIndividualPerNit, 10),
-        maxNonRelayPerCandidate: parseInt(athleticsRulesForm.maxNonRelayPerCandidate, 10),
-        relayRosterSize: parseInt(athleticsRulesForm.relayRosterSize, 10),
-        relayReserveSlots: parseInt(athleticsRulesForm.relayReserveSlots, 10)
+        maxNonRelayPerCandidate: parseInt(athleticsRulesForm.maxNonRelayPerCandidate, 10)
       });
       if (res.success) {
         notifySuccess(res.message);
@@ -279,10 +298,12 @@ export default function AdminDashboard({ onSettingsUpdated }) {
     }
   }
 
-  async function handleDownloadAllInstitutesExcel() {
+  async function handleDownloadInstituteExcel() {
+    if (!selectedReportNit) return;
     try {
-      const blob = await api.downloadAllInstitutesExcel();
-      downloadBlob(blob, 'InterNIT_Institute_Wise_Athletics.xlsx');
+      const blob = await api.downloadInstituteExcel(selectedReportNit);
+      const chosenNit = nits.find((n) => String(n.id) === String(selectedReportNit));
+      downloadBlob(blob, `${chosenNit?.code || 'NIT'}_Athletics_Entry_List.xlsx`);
     } catch (err) {
       setError(err.message);
     }
@@ -378,7 +399,7 @@ export default function AdminDashboard({ onSettingsUpdated }) {
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              ATHLETICS OPERATIONS • ALL INDIA INTER NIT CALICUT 26-27
+              ATHLETICS OPERATIONS • ALL INDIA INTER NIT ATHLETICS & YOGA 2026-27
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-white mt-1">
@@ -605,7 +626,6 @@ export default function AdminDashboard({ onSettingsUpdated }) {
                   <th className="py-2.5 px-4">Event Name</th>
                   <th className="py-2.5 px-4 text-center">Category</th>
                   <th className="py-2.5 px-4 text-center">Type</th>
-                  <th className="py-2.5 px-4">Technical Rules / Notes</th>
                   <th className="py-2.5 px-4 text-center">Registered Entries</th>
                   <th className="py-2.5 px-4 text-center">Participating NITs</th>
                   <th className="py-2.5 px-4 text-right">Actions</th>
@@ -618,7 +638,6 @@ export default function AdminDashboard({ onSettingsUpdated }) {
                     <td className="py-2.5 px-4 font-bold text-slate-900">{ev.name}</td>
                     <td className="py-2.5 px-4 text-center"><StatusBadge type="gender" value={ev.category} /></td>
                     <td className="py-2.5 px-4 text-center"><StatusBadge type="event_type" value={ev.type} /></td>
-                    <td className="py-2.5 px-4 text-slate-500">{ev.notes || 'Standard IAAF / AFI rules apply'}</td>
                     <td className="py-2.5 px-4 text-center font-bold text-slate-900">{ev.registered_count || 0}</td>
                     <td className="py-2.5 px-4 text-center font-bold text-slate-700">{ev.participating_nits_count || 0}</td>
                     <td className="py-2.5 px-4 text-right">
@@ -820,7 +839,7 @@ export default function AdminDashboard({ onSettingsUpdated }) {
                                       : 'bg-slate-100 text-slate-800 border border-slate-200'
                                   }`}
                                 >
-                                  {ev.name} {ev.isReserve ? '(R)' : ''}
+                                  {ev.name}
                                 </span>
                               ))
                             ) : (
@@ -841,6 +860,16 @@ export default function AdminDashboard({ onSettingsUpdated }) {
                         </td>
                         <td className="py-2.5 px-3 text-right">
                           <div className="flex items-center justify-end gap-1">
+                            {p.chess_number && (
+                              <button
+                                type="button"
+                                onClick={() => setUnassignBibTarget(p)}
+                                className="p-1.5 text-slate-500 hover:text-orange-700 rounded hover:bg-orange-50"
+                                title="Unassign Bib Number"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleDownloadSingleIdCardPdf(p)}
@@ -1055,7 +1084,6 @@ export default function AdminDashboard({ onSettingsUpdated }) {
                               <td className="py-2 px-3 font-mono font-bold">{p.chess_number || 'Unassigned'}</td>
                               <td className="py-2 px-3 font-medium">
                                 {p.name}
-                                {eventReportData.event.type === 'relay' && p.is_reserve ? ' (Reserve)' : ''}
                               </td>
                               <td className="py-2 px-3 text-slate-600">{p.nit_short_name || p.nit_name}</td>
                             </tr>
@@ -1073,7 +1101,7 @@ export default function AdminDashboard({ onSettingsUpdated }) {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Institute Delegation Report</h3>
-                  <p className="text-xs text-slate-500">Official roster PDF & multi-sheet Excel (1 row/participant, Event 1-3 & Relay 1-2)</p>
+                  <p className="text-xs text-slate-500">Selected institute PDF & Excel (1 row/participant, Event 1-3 & Relay 1-2)</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -1087,11 +1115,12 @@ export default function AdminDashboard({ onSettingsUpdated }) {
                   </button>
                   <button
                     type="button"
-                    onClick={handleDownloadAllInstitutesExcel}
-                    className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1.5"
+                    onClick={handleDownloadInstituteExcel}
+                    disabled={!selectedReportNit}
+                    className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold shadow-sm flex items-center gap-1.5"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
-                    Institutes Excel (.xlsx)
+                    Institute Excel (.xlsx)
                   </button>
                 </div>
               </div>
@@ -1167,13 +1196,13 @@ export default function AdminDashboard({ onSettingsUpdated }) {
         </div>
       )}
 
-      {/* TAB 7: ATHLETICS SETTINGS (ONLY THE 4 ATHLETICS LIMITS) */}
+      {/* TAB 7: ATHLETICS SETTINGS */}
       {activeTab === 'rules' && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 max-w-3xl space-y-5">
           <div>
             <h3 className="text-sm font-bold text-slate-900">Athletics Rules & Participation Limits</h3>
             <p className="text-xs text-slate-500">
-              Configure the 4 Athletics-specific limits. Changes apply immediately to server validation and Member/Admin interfaces.
+              Configure individual Athletics participation limits. Changes apply immediately to server validation and Member/Admin interfaces.
             </p>
           </div>
 
@@ -1210,38 +1239,13 @@ export default function AdminDashboard({ onSettingsUpdated }) {
                 />
                 <span className="text-[11px] text-slate-500">Max non-relay events allowed per athlete (Default: 3)</span>
               </div>
+            </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                  Relay Roster Size
-                </label>
-                <input
-                  type="number"
-                  min="2"
-                  max="12"
-                  required
-                  value={athleticsRulesForm.relayRosterSize}
-                  onChange={(e) => setAthleticsRulesForm({ ...athleticsRulesForm, relayRosterSize: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold"
-                />
-                <span className="text-[11px] text-slate-500">Primary runners per NIT in a relay (Default: 4)</span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                  Relay Reserves
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="10"
-                  required
-                  value={athleticsRulesForm.relayReserveSlots}
-                  onChange={(e) => setAthleticsRulesForm({ ...athleticsRulesForm, relayReserveSlots: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-bold"
-                />
-                <span className="text-[11px] text-slate-500">Maximum reserve slots per NIT in a relay (Default: 2)</span>
-              </div>
+            <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950">
+              <div className="font-bold">Relay Team Policy</div>
+              <p className="text-amber-900 mt-0.5">
+                Every relay team must have <strong>at least 4 and at most 6 equal participants</strong> with no primary/reserve distinction before final submission.
+              </p>
             </div>
 
             <div className="flex justify-end pt-3 border-t border-slate-200">
@@ -1318,6 +1322,17 @@ export default function AdminDashboard({ onSettingsUpdated }) {
         message="Are you sure you want to remove this event from the meet?"
         confirmText="Delete Event"
         isDanger={true}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(unassignBibTarget)}
+        onClose={() => setUnassignBibTarget(null)}
+        onConfirm={handleConfirmUnassignBib}
+        title={`Unassign Bib Number "${unassignBibTarget?.chess_number}"?`}
+        message={`This will clear the Bib Number assigned to "${unassignBibTarget?.name}" without deleting the participant or their event entries. This action is recorded in the audit log.`}
+        confirmText="Unassign Bib Number"
+        isDanger={true}
+        loading={unassignLoading}
       />
 
       <ConfirmModal

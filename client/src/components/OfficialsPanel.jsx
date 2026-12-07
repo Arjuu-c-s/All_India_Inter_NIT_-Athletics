@@ -37,7 +37,7 @@ function OfficialModal({
     if (!isOpen) return;
     if (official) {
       setRole(official.role || 'staff');
-      setName(official.name || '');
+      setName(String(official.name || '').toUpperCase());
       setPhone(official.phone || '');
     } else {
       setRole(hasManagerAlready ? 'staff' : 'manager');
@@ -89,7 +89,7 @@ function OfficialModal({
     e.preventDefault();
     setError(null);
 
-    const cleanName = name.trim();
+    const cleanName = name.trim().toUpperCase();
     const cleanPhone = phone.trim();
     const digits = cleanPhone.replace(/\D/g, '');
 
@@ -249,9 +249,9 @@ function OfficialModal({
               type="text"
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Dr. Ramesh Kumar"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-nitc-500"
+              onChange={(e) => setName(e.target.value.toUpperCase())}
+              placeholder="e.g. DR. RAMESH KUMAR"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-medium uppercase focus:outline-none focus:ring-2 focus:ring-nitc-500"
             />
           </div>
 
@@ -378,7 +378,7 @@ export default function OfficialsPanel({
     try {
       const blob = await api.downloadOfficialIdCardPdf(official.id);
       const safeName = (official.name || 'Official').replace(/[^a-zA-Z0-9]/g, '_');
-      downloadBlob(blob, `Temp_ID_Card_${official.role}_${safeName}_${official.id}.pdf`);
+      downloadBlob(blob, `ID_Card_${official.role}_${safeName}_${official.id}.pdf`);
     } catch (err) {
       setError(err.message);
     }

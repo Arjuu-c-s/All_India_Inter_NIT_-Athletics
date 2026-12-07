@@ -51,8 +51,8 @@ async function getInstituteParticipantsWithEvents(nitId) {
       category: row.category,
       type: row.type,
       display_order: row.display_order,
-      is_reserve: row.is_reserve,
-      isReserve: row.is_reserve === 1
+      is_reserve: 0,
+      isReserve: false
     });
   }
 
@@ -301,8 +301,8 @@ router.get('/institute/:nitId/pdf', authenticateToken, async (req, res, next) =>
 
 /**
  * GET /api/reports/institutes/excel
- * Multi-sheet Institute-Wise Excel Workbook (one worksheet per institute).
- * Members are strictly scoped to their own institute.
+ * Selected-institute Athletics Excel workbook (1 row/participant with Event 1-3 & Relay 1-2).
+ * Admin & Sub-admin must select an institute (nitId); exports only that institute's participants.
  */
 router.get('/institutes/excel', authenticateToken, async (req, res, next) => {
   try {
@@ -317,68 +317,26 @@ router.get('/institutes/excel', authenticateToken, async (req, res, next) => {
     }
 
     const targetNitId = isAdminOrSub ? requestedNitId : req.user.nitId;
+    if (!targetNitId || isNaN(targetNitId)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please select an institute (nitId) for the institute-wise Athletics Excel export.'
+      });
+    }
 
-    const nits = targetNitId
-      ? await dbAsync.all('SELECT * FROM nits WHERE id = ?', [targetNitId])
-      : await dbAsync.all('SELECT * FROM nits ORDER BY code ASC, name ASC');
-
-    if (targetNitId && nits.length === 0) {
+    const nit = await dbAsync.get('SELECT * FROM nits WHERE id = ?', [targetNitId]);
+    if (!nit) {
       return res.status(404).json({ success: false, error: 'Institute not found.' });
     }
 
-    const partSql = targetNitId
-      ? `SELECT * FROM participants WHERE nit_id = ?
-         ORDER BY (chess_number IS NULL) ASC, chess_number ASC, gender ASC, name ASC, id ASC`
-      : `SELECT * FROM participants
-         ORDER BY nit_id ASC, (chess_number IS NULL) ASC, chess_number ASC, gender ASC, name ASC, id ASC`;
-    const participants = await dbAsync.all(partSql, targetNitId ? [targetNitId] : []);
-
-    const regSql = targetNitId
-      ? `SELECT r.participant_id, r.is_reserve, e.id, e.name, e.category, e.type, e.display_order
-         FROM registrations r
-         JOIN events e ON r.event_id = e.id
-         WHERE r.nit_id = ?`
-      : `SELECT r.participant_id, r.is_reserve, e.id, e.name, e.category, e.type, e.display_order
-         FROM registrations r
-         JOIN events e ON r.event_id = e.id`;
-    const regRows = await dbAsync.all(regSql, targetNitId ? [targetNitId] : []);
-
-    const eventsByParticipant = new Map();
-    for (const row of regRows) {
-      if (!eventsByParticipant.has(row.participant_id)) {
-        eventsByParticipant.set(row.participant_id, []);
-      }
-      eventsByParticipant.get(row.participant_id).push({
-        id: row.id,
-        name: row.name,
-        category: row.category,
-        type: row.type,
-        display_order: row.display_order,
-        is_reserve: row.is_reserve,
-        isReserve: row.is_reserve === 1
-      });
-    }
-
-    const partsByNit = new Map();
-    for (const p of participants) {
-      if (!partsByNit.has(p.nit_id)) partsByNit.set(p.nit_id, []);
-      partsByNit.get(p.nit_id).push({
-        ...p,
-        events: sortEvents(eventsByParticipant.get(p.id) || [])
-      });
-    }
-
-    const institutesWithParticipants = nits.map((nit) => ({
-      nit,
-      participants: partsByNit.get(nit.id) || []
-    }));
-
+    const participants = await getInstituteParticipantsWithEvents(targetNitId);
     const settings = await dbAsync.get('SELECT * FROM settings WHERE id = 1');
-    const xlsxBuffer = await generateInstituteWiseExcel({ institutesWithParticipants, settings });
+    const xlsxBuffer = await generateInstituteWiseExcel({
+      institutesWithParticipants: [{ nit, participants }],
+      settings
+    });
 
-    const filename = targetNitId
-      ? `${(nits[0].code || 'NIT').replace(/[^a-zA-Z0-9]/g, '_')}_Institute_Roster.xlsx`
-      : 'InterNIT_Institute_Wise_Rosters.xlsx';
+    const filename = `${(nit.code || 'NIT').replace(/[^a-zA-Z0-9]/g, '_')}_Athletics_Institute_Roster.xlsx`;
 
     res.setHeader(
       'Content-Type',
@@ -642,7 +600,6 @@ router.get('/export-csv', authenticateToken, async (req, res, next) => {
       r.event_name || 'No Event',
       r.event_category || '',
       r.event_type || '',
-      r.is_reserve === 1 ? 'Reserve' : (r.event_name ? 'Runner' : ''),
       r.submission_status || 'draft'
     ]);
 
@@ -652,14 +609,13 @@ router.get('/export-csv', authenticateToken, async (req, res, next) => {
       'Candidate Name',
       'Gender',
       'Date of Birth',
-      'Athlete ID',
+      'Institute ID / Roll No',
       'Institute Code',
       'Institute Name',
       'State',
       'Event Name',
       'Event Category',
       'Event Type',
-      'Relay Role',
       'Institute Submission Status'
     ];
 

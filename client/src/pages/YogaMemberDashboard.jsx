@@ -127,7 +127,7 @@ export default function YogaMemberDashboard() {
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-500/20 text-teal-200 border border-teal-500/30">
-              YOGA DELEGATION PORTAL • ALL INDIA INTER NIT CALICUT 26-27
+              YOGA DELEGATION PORTAL • ALL INDIA INTER NIT ATHLETICS & YOGA 2026-27
             </span>
             <span className="text-teal-300 text-xs">Code: {summary?.nit?.code}</span>
           </div>
@@ -319,7 +319,7 @@ export default function YogaMemberDashboard() {
             <div className="p-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Yoga Participant Roster</h3>
-                <p className="text-xs text-slate-500">All fields (Name, Photo, Men/Women Category, DOB, Athlete ID) are mandatory.</p>
+                <p className="text-xs text-slate-500">All fields (Name, Photo, Men/Women Category, DOB, Institute ID / Roll No) are mandatory.</p>
               </div>
               <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md">
                 {summary?.participants?.length || 0} Registered
@@ -334,7 +334,7 @@ export default function YogaMemberDashboard() {
                     <th className="py-2.5 px-4">Participant Name & Photo</th>
                     <th className="py-2.5 px-4">Category</th>
                     <th className="py-2.5 px-4">Date of Birth</th>
-                    <th className="py-2.5 px-4">Athlete ID</th>
+                    <th className="py-2.5 px-4">Institute ID / Roll No</th>
                     {!isLocked && <th className="py-2.5 px-4 text-right">Actions</th>}
                   </tr>
                 </thead>

@@ -43,16 +43,15 @@ async function checkRegistrationWindow(isAdmin = false) {
  * Validate registering a candidate into an event.
  * Enforces:
  * 1. Gender compatibility (M/F)
- * 2. NIT limit: max 2 participants per individual event per NIT
- * 3. Candidate limit: max 3 non-relay events per candidate
- * 4. Relay roster and reserve slot limits
+ * 2. NIT limit: max individual participants per event per NIT
+ * 3. Candidate limit: max non-relay events per candidate
+ * 4. Relay team size: exact 6 equal team members (no reserve distinction)
  * 5. No duplicate candidate in the same event
  */
 async function validateCandidateEventRegistration({
   nitId,
   participantId,
   eventId,
-  isReserve = 0,
   isUpdate = false,
   isAdmin = false
 }) {
@@ -142,10 +141,9 @@ async function validateCandidateEventRegistration({
     }
   }
 
-  // 3. Relay Event Rules
+  // 3. Relay Event Rules: 4 to 6 equal athletes per NIT per relay team (no reserves)
   if (event.type === 'relay') {
-    const relayRosterSize = settings.relay_roster_size || 4;
-    const relayReserveSlots = settings.relay_reserve_slots || 2;
+    const maxRelayTeamSize = 6;
 
     const existingRelayTeam = await dbAsync.all(
       `SELECT r.*, p.name FROM registrations r
@@ -154,20 +152,10 @@ async function validateCandidateEventRegistration({
       [nitId, eventId, participantId]
     );
 
-    const runners = existingRelayTeam.filter(r => r.is_reserve === 0);
-    const reserves = existingRelayTeam.filter(r => r.is_reserve === 1);
-
-    if (isReserve === 0 && runners.length >= relayRosterSize) {
+    if (existingRelayTeam.length >= maxRelayTeamSize) {
       return {
         valid: false,
-        error: `Relay roster full: "${event.name}" already has ${relayRosterSize} primary runners registered for your NIT. Max team size is ${relayRosterSize}. Register additional candidates as reserves.`
-      };
-    }
-
-    if (isReserve === 1 && reserves.length >= relayReserveSlots) {
-      return {
-        valid: false,
-        error: `Relay reserves full: "${event.name}" already has ${relayReserveSlots} reserve runners registered. Maximum reserve slots allowed is ${relayReserveSlots}.`
+        error: `Relay team full: "${event.name}" already has ${maxRelayTeamSize} participants registered for your NIT. A relay team must have at least 4 and at most ${maxRelayTeamSize} equal members.`
       };
     }
   }

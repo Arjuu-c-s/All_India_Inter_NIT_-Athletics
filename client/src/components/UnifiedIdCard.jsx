@@ -4,9 +4,11 @@ import ParticipantAvatar from './ParticipantAvatar';
 
 /**
  * Unified sports-themed ID Card preview matching the PDF accreditation layout:
- * Heading:
+ * Shared three-line masthead:
  *  - NIT CALICUT
- *  - AIINIT CALICUT 26-27
+ *  - All India Inter NIT Calicut 26-27
+ *  - February 9 to 11
+ * Top-right role: PARTICIPANT | MANAGER | STAFF
  * Supports cardType: 'athletics' | 'yoga' | 'official'
  */
 export default function UnifiedIdCard({
@@ -22,6 +24,7 @@ export default function UnifiedIdCard({
   const isOfficial = cardType === 'official';
   const isYoga = cardType === 'yoga';
   const isManager = isOfficial && record.role === 'manager';
+  const topRightRole = isOfficial ? (isManager ? 'MANAGER' : 'STAFF') : 'PARTICIPANT';
 
   const theme = isYoga
     ? {
@@ -33,10 +36,8 @@ export default function UnifiedIdCard({
         barBgHex: '#134e4a',
         headingColor: 'text-teal-900',
         labelColor: 'text-teal-700',
-        pillClass: 'bg-teal-900 text-amber-300',
         photoStripe: 'bg-teal-600',
         barLabelColor: 'text-teal-200',
-        passTag: 'YOGA',
         stripeBar1: 'bg-teal-900',
         stripeBar2: 'bg-teal-500',
         stripeBar3: 'bg-amber-400',
@@ -52,10 +53,8 @@ export default function UnifiedIdCard({
           barBgHex: isManager ? '#1e293b' : '#334155',
           headingColor: 'text-slate-900',
           labelColor: isManager ? 'text-amber-700' : 'text-blue-700',
-          pillClass: 'bg-slate-900 text-amber-300',
           photoStripe: isManager ? 'bg-amber-500' : 'bg-blue-600',
           barLabelColor: 'text-slate-300',
-          passTag: isManager ? 'MANAGER' : 'STAFF',
           stripeBar1: 'bg-slate-900',
           stripeBar2: isManager ? 'bg-amber-500' : 'bg-blue-600',
           stripeBar3: 'bg-amber-400',
@@ -70,10 +69,8 @@ export default function UnifiedIdCard({
           barBgHex: '#0f273d',
           headingColor: 'text-[#0f273d]',
           labelColor: 'text-orange-700',
-          pillClass: 'bg-[#0f273d] text-amber-300',
           photoStripe: 'bg-orange-600',
           barLabelColor: 'text-sky-200',
-          passTag: 'ATHLETICS',
           stripeBar1: 'bg-[#0f273d]',
           stripeBar2: 'bg-orange-600',
           stripeBar3: 'bg-amber-400',
@@ -122,9 +119,8 @@ export default function UnifiedIdCard({
         />
       )}
 
-      {/* Top sports header bar with lanyard punch notch + crisp white logo strip + right racing ribbons */}
+      {/* Top sports header bar with lanyard punch notch + shared 3-line masthead + top-right role */}
       <div className="relative z-10 bg-white border-b border-slate-300 overflow-hidden">
-        {/* Top dual-tone bar with centered lanyard slot */}
         <div
           className="relative h-2 flex items-center justify-center"
           style={{ backgroundColor: theme.primaryHex }}
@@ -136,13 +132,13 @@ export default function UnifiedIdCard({
         {/* Right diagonal athletic racing stripes */}
         <svg
           aria-hidden="true"
-          viewBox="0 0 110 64"
+          viewBox="0 0 124 64"
           preserveAspectRatio="none"
-          className="pointer-events-none select-none absolute right-0 top-[10px] bottom-0 h-[calc(100%-10px)] w-24 z-0"
+          className="pointer-events-none select-none absolute right-0 top-[10px] bottom-0 h-[calc(100%-10px)] w-28 z-0"
         >
-          <polygon points="44,0 110,0 110,64 16,64" fill={theme.primaryHex} />
-          <polygon points="37,0 44,0 16,64 9,64" fill={theme.secondaryHex} />
-          <polygon points="32,0 37,0 9,64 4,64" fill={theme.highlightHex} />
+          <polygon points="44,0 124,0 124,64 14,64" fill={theme.primaryHex} />
+          <polygon points="37,0 44,0 14,64 7,64" fill={theme.secondaryHex} />
+          <polygon points="32,0 37,0 7,64 2,64" fill={theme.highlightHex} />
         </svg>
 
         <div className="relative z-10 px-3 py-2 flex items-center gap-2.5">
@@ -155,34 +151,33 @@ export default function UnifiedIdCard({
             />
           )}
 
-          <div className={`flex-1 min-w-0 pr-12 ${logoAvailable ? 'text-left' : 'text-center'}`}>
-            <div className={`text-[11px] font-extrabold ${theme.headingColor} tracking-wide uppercase leading-tight`}>
+          {/* Shared Three-Line Masthead Only */}
+          <div className={`flex-1 min-w-0 pr-10 ${logoAvailable ? 'text-left' : 'text-center'}`}>
+            <div className="text-[9.5px] font-bold text-slate-600 tracking-wider uppercase leading-tight">
               NIT CALICUT
             </div>
-            <div className="text-[11px] font-extrabold text-nitc-800 tracking-wide uppercase leading-tight">
-              AIINIT CALICUT 26-27
+            <div className={`text-[11px] font-extrabold ${theme.headingColor} tracking-tight leading-tight`}>
+              All India Inter NIT Calicut 26-27
             </div>
-            <div className="mt-1 flex items-center gap-1.5">
-              <span className={`inline-block px-2 py-0.5 rounded ${theme.pillClass} font-extrabold text-[9px] uppercase tracking-wider`}>
-                {theme.passTag} • ID CARD
-              </span>
+            <div className="text-[10px] font-bold text-nitc-800 leading-tight">
+              February 9 to 11
             </div>
           </div>
 
+          {/* Person's Role at Top-Right */}
           <div className="text-right flex-shrink-0 pl-1">
-            <div className="text-[9px] font-extrabold uppercase tracking-wider text-white leading-tight">
-              {sportLabel}
+            <div className="text-[9.5px] font-extrabold uppercase tracking-wider text-white leading-tight">
+              {topRightRole}
             </div>
-            <div className="text-[8px] font-bold uppercase tracking-widest text-amber-300 leading-tight">
-              {isOfficial ? 'Official' : 'Meet Pass'}
+            <div className="text-[8px] font-bold uppercase tracking-widest text-amber-300 leading-tight mt-0.5">
+              {sportLabel}
             </div>
           </div>
         </div>
       </div>
 
       {/* Card Body */}
-      <div className="relative z-10 pl-4 pr-3.5 py-3.5 flex gap-3.5 items-start">
-        {/* Sport-framed passport photo */}
+      <div className="relative z-10 pl-4 pr-3.5 py-4 flex gap-3.5 items-start">
         <div className="relative flex-shrink-0 p-0.5 bg-white border border-slate-300 rounded shadow-xs overflow-hidden">
           <div className={`h-1 w-full ${theme.photoStripe} mb-0.5 rounded-t-xs`} />
           <ParticipantAvatar
@@ -198,7 +193,7 @@ export default function UnifiedIdCard({
         <div className="flex-1 min-w-0 space-y-1.5">
           <div>
             <div className={`text-[10px] font-extrabold uppercase tracking-wider ${theme.labelColor}`}>
-              {isOfficial ? 'Official Name' : 'Candidate Name'}
+              NAME
             </div>
             <div className="font-extrabold text-slate-900 text-sm leading-tight break-words">
               {record.name}
@@ -231,69 +226,61 @@ export default function UnifiedIdCard({
         </div>
       </div>
 
-      {/* Slanted Racing Highlight Bar & Footer */}
+      {/* Highlight Bar (Omitted completely for Yoga ID cards per specification) & Card PDF Button */}
       <div className="relative z-10 pl-4 pr-3.5 pb-2.5 space-y-1.5">
-        <div
-          className="relative rounded-lg overflow-hidden flex items-center justify-between px-3 py-2 border border-slate-900/20"
-          style={{ backgroundColor: theme.barBgHex }}
-        >
-          {/* Slanted diagonal left color block + highlight divider */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 260 40"
-            preserveAspectRatio="none"
-            className="pointer-events-none select-none absolute inset-0 w-full h-full z-0"
+        {!isYoga && (
+          <div
+            className="relative rounded-lg overflow-hidden flex items-center justify-between px-3 py-2 border border-slate-900/20"
+            style={{ backgroundColor: theme.barBgHex }}
           >
-            <polygon points="0,0 108,0 92,40 0,40" fill={theme.labelBgHex} />
-            <polygon points="108,0 112,0 96,40 92,40" fill={theme.highlightHex} />
-          </svg>
-
-          <span className={`relative z-10 text-[10px] font-extrabold uppercase tracking-wider ${theme.barLabelColor}`}>
-            {cardType === 'athletics' ? 'Bib Number' : isYoga ? 'Athlete ID' : 'Designation'}
-          </span>
-
-          {cardType === 'athletics' && (
-            <span
-              className={`relative z-10 font-mono font-extrabold text-sm ${
-                record.chess_number ? 'text-amber-400' : 'text-rose-300'
-              }`}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 260 40"
+              preserveAspectRatio="none"
+              className="pointer-events-none select-none absolute inset-0 w-full h-full z-0"
             >
-              {record.chess_number || 'UNASSIGNED'}
-            </span>
-          )}
+              <polygon points="0,0 108,0 92,40 0,40" fill={theme.labelBgHex} />
+              <polygon points="108,0 112,0 96,40 92,40" fill={theme.highlightHex} />
+            </svg>
 
-          {isYoga && (
-            <span className="relative z-10 font-mono font-extrabold text-sm text-white">
-              {record.athlete_id || '—'}
+            <span className={`relative z-10 text-[10px] font-extrabold uppercase tracking-wider ${theme.barLabelColor}`}>
+              {cardType === 'athletics' ? 'Bib Number' : 'Designation'}
             </span>
-          )}
 
-          {isOfficial && (
-            <span
-              className={`relative z-10 font-extrabold text-xs tracking-wider uppercase ${
-                isManager ? 'text-amber-400' : 'text-white'
-              }`}
-            >
-              {isManager ? 'Manager' : 'Staff'}
-            </span>
-          )}
-        </div>
+            {cardType === 'athletics' && (
+              <span
+                className={`relative z-10 font-mono font-extrabold text-sm ${
+                  record.chess_number ? 'text-amber-400' : 'text-rose-300'
+                }`}
+              >
+                {record.chess_number || 'UNASSIGNED'}
+              </span>
+            )}
 
-        <div className="flex items-center justify-between pt-0.5">
-          <span className="text-[9.5px] font-semibold tracking-wide text-slate-500 uppercase">
-            All India Inter NIT Meet &bull; NIT Calicut
-          </span>
-          {onDownloadPdf && (
+            {isOfficial && (
+              <span
+                className={`relative z-10 font-extrabold text-xs tracking-wider uppercase ${
+                  isManager ? 'text-amber-400' : 'text-white'
+                }`}
+              >
+                {isManager ? 'Manager' : 'Staff'}
+              </span>
+            )}
+          </div>
+        )}
+
+        {onDownloadPdf && (
+          <div className="flex items-center justify-end pt-0.5 no-print">
             <button
               type="button"
               onClick={() => onDownloadPdf(record)}
-              className="no-print px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded text-[11px] font-semibold border border-slate-300 flex items-center gap-1 transition-colors"
+              className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded text-[11px] font-semibold border border-slate-300 flex items-center gap-1 transition-colors"
             >
               <Download className="w-3 h-3" />
               Card PDF
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

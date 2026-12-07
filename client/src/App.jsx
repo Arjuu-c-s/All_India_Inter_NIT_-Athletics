@@ -48,7 +48,7 @@ function MainApp() {
       <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white text-sm font-medium">
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-slate-400">Loading All India Inter NIT Calicut 26-27 Portal...</p>
+          <p className="text-slate-400">Loading All India Inter NIT Athletics & Yoga 2026-27 Portal...</p>
         </div>
       </div>
     );
@@ -91,7 +91,7 @@ function MainApp() {
       <footer className="bg-slate-900 text-slate-400 py-6 border-t border-slate-800 text-xs text-center no-print">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div>
-            <span className="font-bold text-slate-200">National Institute of Technology Calicut</span> • All India Inter NIT Calicut 26-27
+            <span className="font-bold text-slate-200">National Institute of Technology Calicut</span> • All India Inter NIT Athletics & Yoga 2026-27
           </div>
           <div className="text-[11px] text-slate-500">
             Official Athletics & Yoga Portal for 32 National Institutes of Technology • Server-Side Validation Enforced

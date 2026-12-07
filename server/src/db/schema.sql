@@ -1,15 +1,15 @@
 -- Meet Settings Singleton
 CREATE TABLE IF NOT EXISTS settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
-  meet_name TEXT NOT NULL DEFAULT 'All India Inter NIT Calicut 26-27',
-  meet_year TEXT NOT NULL DEFAULT '26-27',
+  meet_name TEXT NOT NULL DEFAULT 'All India Inter NIT Athletics & Yoga 2026-27',
+  meet_year TEXT NOT NULL DEFAULT '2026-27',
   host_institute TEXT NOT NULL DEFAULT 'National Institute of Technology Calicut',
-  meet_dates TEXT DEFAULT '2026-12-18 to 2026-12-21',
+  meet_dates TEXT DEFAULT 'February 9 to 11',
   meet_venue TEXT DEFAULT 'NITC Physical Education Grounds & Track, Kozhikode',
   registration_deadline TEXT NOT NULL, -- ISO 8601 string in IST
   is_registration_open INTEGER NOT NULL DEFAULT 1, -- 1: Open, 0: Closed by Admin
-  relay_roster_size INTEGER NOT NULL DEFAULT 4,
-  relay_reserve_slots INTEGER NOT NULL DEFAULT 2,
+  relay_roster_size INTEGER NOT NULL DEFAULT 6,
+  relay_reserve_slots INTEGER NOT NULL DEFAULT 0,
   max_individual_per_nit INTEGER NOT NULL DEFAULT 2,
   max_non_relay_per_candidate INTEGER NOT NULL DEFAULT 3,
   yoga_max_men_per_nit INTEGER NOT NULL DEFAULT 5,
@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS registrations (
   participant_id INTEGER NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
   event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
   nit_id INTEGER NOT NULL REFERENCES nits(id) ON DELETE CASCADE,
-  is_reserve INTEGER NOT NULL DEFAULT 0, -- For relays: 0 = runner, 1 = reserve
+  is_reserve INTEGER NOT NULL DEFAULT 0, -- Legacy column retained for compatibility (all relay members equal = 0)
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   UNIQUE(participant_id, event_id)

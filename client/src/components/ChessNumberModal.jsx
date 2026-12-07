@@ -124,7 +124,7 @@ export default function ChessNumberModal({
                   <Hash className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Must be unique across All India Inter NIT Calicut 26-27.
+                  Must be unique across All India Inter NIT Athletics & Yoga 2026-27.
                 </p>
               </div>
 

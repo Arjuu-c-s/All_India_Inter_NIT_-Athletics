@@ -49,7 +49,7 @@ router.get('/summary/:nitId', authenticateToken, requireNitAccess, async (req, r
           category: row.category,
           type: row.type,
           display_order: row.display_order,
-          isReserve: row.is_reserve === 1
+          isReserve: false
         });
       }
     }
@@ -62,7 +62,7 @@ router.get('/summary/:nitId', authenticateToken, requireNitAccess, async (req, r
       const individualCount = sortedEvs.filter(e => e.type === 'individual').length;
       const relayCount = sortedEvs.filter(e => e.type === 'relay').length;
       const eventNames = sortedEvs
-        .map(e => `${e.name}${e.isReserve ? ' (R)' : ''}`)
+        .map(e => e.name)
         .join(', ');
 
       return {
@@ -87,6 +87,25 @@ router.get('/summary/:nitId', authenticateToken, requireNitAccess, async (req, r
       hasPhoto: Boolean(o.photo_filename)
     }));
 
+    // Summarize relay team progress (4 to 6 equal athletes required per entered relay team)
+    const relayTeamCounts = await dbAsync.all(
+      `SELECT e.id as eventId, e.name, e.category, COUNT(r.id) as memberCount
+       FROM registrations r
+       JOIN events e ON r.event_id = e.id
+       WHERE r.nit_id = ? AND e.type = 'relay'
+       GROUP BY e.id, e.name, e.category`,
+      [nitId]
+    );
+    const relayTeams = relayTeamCounts.map((t) => ({
+      eventId: t.eventId,
+      name: t.name,
+      category: t.category,
+      memberCount: t.memberCount,
+      minCount: 4,
+      maxCount: 6,
+      isComplete: t.memberCount >= 4 && t.memberCount <= 6
+    }));
+
     const totalAthletes = enrichedParticipants.length;
     const maleAthletes = enrichedParticipants.filter(p => p.gender === 'M').length;
     const femaleAthletes = enrichedParticipants.filter(p => p.gender === 'F').length;
@@ -97,13 +116,14 @@ router.get('/summary/:nitId', authenticateToken, requireNitAccess, async (req, r
       nit,
       settings: {
         meetName: settings.meet_name,
-        meetYear: settings.meet_year || '26-27',
+        meetYear: settings.meet_year || '2026-27',
         registrationDeadline: settings.registration_deadline,
         isRegistrationOpen: settings.is_registration_open === 1,
         maxIndividualPerNit: settings.max_individual_per_nit,
         maxNonRelayPerCandidate: maxNonRelay,
-        relayRosterSize: settings.relay_roster_size,
-        relayReserveSlots: settings.relay_reserve_slots,
+        relayRosterSize: 6,
+        relayMinTeamSize: 4,
+        relayMaxTeamSize: 6
       },
       submission: submission || { status: 'draft' },
       stats: {
@@ -114,6 +134,7 @@ router.get('/summary/:nitId', authenticateToken, requireNitAccess, async (req, r
         managerCount: officials.filter(o => o.role === 'manager').length,
         staffCount: officials.filter(o => o.role === 'staff').length
       },
+      relayTeams,
       participants: enrichedParticipants,
       officials
     });
@@ -144,6 +165,26 @@ router.post('/submit/:nitId', authenticateToken, requireNitAccess, async (req, r
       return res.status(400).json({
         success: false,
         error: 'Cannot submit an empty roster. Please add at least one candidate before submitting.'
+      });
+    }
+
+    // Require any entered relay teams to have between 4 and 6 equal athletes
+    const relayTeamCounts = await dbAsync.all(
+      `SELECT e.name, e.category, COUNT(r.id) as memberCount
+       FROM registrations r
+       JOIN events e ON r.event_id = e.id
+       WHERE r.nit_id = ? AND e.type = 'relay'
+       GROUP BY e.id, e.name, e.category
+       HAVING COUNT(r.id) < 4 OR COUNT(r.id) > 6`,
+      [nitId]
+    );
+    if (relayTeamCounts.length > 0) {
+      const details = relayTeamCounts
+        .map((t) => `${t.name} (${t.category === 'M' ? 'Men' : 'Women'}: ${t.memberCount}, required: 4–6)`)
+        .join('; ');
+      return res.status(400).json({
+        success: false,
+        error: `Each relay team must have at least 4 and at most 6 athletes before submitting. Invalid relay team(s): ${details}.`
       });
     }
 

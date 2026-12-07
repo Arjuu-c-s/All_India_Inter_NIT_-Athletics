@@ -23,7 +23,6 @@ export default function EventModal({ isOpen, onClose, event = null, onSuccess })
   const [name, setName] = useState('');
   const [category, setCategory] = useState('M');
   const [type, setType] = useState('individual');
-  const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -32,12 +31,10 @@ export default function EventModal({ isOpen, onClose, event = null, onSuccess })
       setName(event.name || '');
       setCategory(event.category || 'M');
       setType(event.type || 'individual');
-      setNotes(event.notes || '');
     } else {
       setName('');
       setCategory('M');
       setType('individual');
-      setNotes('');
     }
     setError(null);
   }, [event, isOpen]);
@@ -61,8 +58,7 @@ export default function EventModal({ isOpen, onClose, event = null, onSuccess })
     const payload = {
       name: name.trim(),
       category,
-      type,
-      notes: notes.trim() || null
+      type
     };
 
     try {
@@ -172,19 +168,6 @@ export default function EventModal({ isOpen, onClose, event = null, onSuccess })
               </span>
             </div>
           )}
-
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1">
-              Technical Notes / Rules (Optional)
-            </label>
-            <textarea
-              rows="2"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. Hurdle height 1.067m, 10 hurdles"
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-nitc-500"
-            />
-          </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
             <button

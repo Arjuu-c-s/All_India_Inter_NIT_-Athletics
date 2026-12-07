@@ -112,7 +112,7 @@ router.get('/', authenticateToken, async (req, res, next) => {
           category: row.category,
           type: row.event_type,
           display_order: row.display_order,
-          isReserve: row.is_reserve === 1
+          isReserve: false
         });
       }
     }
@@ -231,49 +231,19 @@ router.post('/:id/photo', authenticateToken, singlePhotoMiddleware, async (req, 
 
 /**
  * DELETE /api/participants/:id/photo
- * Remove participant photo
+ * Disallow leaving an Athletics participant without a photo (photo is mandatory)
  */
 router.delete('/:id/photo', authenticateToken, async (req, res, next) => {
-  try {
-    const participantId = parseInt(req.params.id, 10);
-    const isAdminOrSub = ['admin', 'sub_admin'].includes(req.user.role);
-
-    const existing = await dbAsync.get('SELECT * FROM participants WHERE id = ?', [participantId]);
-    if (!existing) {
-      return res.status(404).json({ success: false, error: 'Participant not found.' });
-    }
-
-    if (!isAdminOrSub) {
-      if (existing.nit_id !== req.user.nitId) {
-        return res.status(403).json({ success: false, error: 'Access denied.' });
-      }
-      const windowCheck = await checkRegistrationWindow(false);
-      if (!windowCheck.isOpen) {
-        return res.status(400).json({ success: false, error: windowCheck.reason });
-      }
-      const sub = await dbAsync.get('SELECT status FROM nit_submissions WHERE nit_id = ?', [existing.nit_id]);
-      if (sub && sub.status === 'submitted') {
-        return res.status(400).json({ success: false, error: 'Registration is already submitted and locked.' });
-      }
-    }
-
-    if (existing.photo_filename) {
-      deletePhotoFile(existing.photo_filename);
-    }
-    await dbAsync.run('UPDATE participants SET photo_filename = NULL, updated_at = ? WHERE id = ?', [
-      new Date().toISOString(),
-      participantId
-    ]);
-
-    res.json({ success: true, message: 'Participant photo removed.', hasPhoto: false });
-  } catch (err) {
-    next(err);
-  }
+  return res.status(400).json({
+    success: false,
+    error: 'Photo is required for every Athletics participant. Upload a replacement photo instead.'
+  });
 });
 
 /**
  * POST /api/participants
- * Add a new participant and optionally register their events + optional passport photo.
+ * Add a new participant and optionally register their events + mandatory passport photo.
+ * All participant details (Name, Category, Date of Birth, Institute ID / Roll No, Photo) are required.
  */
 router.post('/', authenticateToken, optionalPhotoUpload, async (req, res, next) => {
   try {
@@ -286,23 +256,36 @@ router.post('/', authenticateToken, optionalPhotoUpload, async (req, res, next) 
       return res.status(400).json({ success: false, error: 'Institute (nitId) is required.' });
     }
 
-    if (!name || !name.trim()) {
+    const cleanName = String(name || '').trim().toUpperCase();
+    const cleanDob = String(dateOfBirth || '').trim();
+    const cleanAthleteId = String(athleteId || '').trim().toUpperCase();
+
+    if (!cleanName) {
       return res.status(400).json({ success: false, error: 'Candidate name is required.' });
     }
 
     if (!gender || !['M', 'F'].includes(gender)) {
-      return res.status(400).json({ success: false, error: 'Gender must be M (Male) or F (Female).' });
+      return res.status(400).json({ success: false, error: 'Category must be M (Men) or F (Women).' });
     }
 
-    let photoExt = null;
-    if (req.file) {
-      photoExt = validatePhotoMagicBytes(req.file.buffer);
-      if (!photoExt) {
-        return res.status(400).json({
-          success: false,
-          error: 'Invalid image file contents. Only valid JPG/JPEG or PNG photos are permitted.'
-        });
-      }
+    if (!cleanDob) {
+      return res.status(400).json({ success: false, error: 'Date of Birth is required for every Athletics participant.' });
+    }
+
+    if (!cleanAthleteId) {
+      return res.status(400).json({ success: false, error: 'Institute ID / Roll No is required for every Athletics participant.' });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: 'Passport-size Photo (JPG or PNG) is required for every Athletics participant.' });
+    }
+
+    const photoExt = validatePhotoMagicBytes(req.file.buffer);
+    if (!photoExt) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid image file contents. Only valid JPG/JPEG or PNG photos are permitted.'
+      });
     }
 
     // Check registration window and submission state if member
@@ -323,16 +306,16 @@ router.post('/', authenticateToken, optionalPhotoUpload, async (req, res, next) 
 
     const now = new Date().toISOString();
 
-    // Insert participant record
+    // Insert participant record with normalized UPPERCASE Name & Institute ID / Roll No
     const partResult = await dbAsync.run(
       `INSERT INTO participants (nit_id, name, gender, date_of_birth, athlete_id, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         targetNitId,
-        name.trim(),
+        cleanName,
         gender,
-        dateOfBirth || null,
-        athleteId ? athleteId.trim() : null,
+        cleanDob,
+        cleanAthleteId,
         now,
         now
       ]
@@ -341,16 +324,14 @@ router.post('/', authenticateToken, optionalPhotoUpload, async (req, res, next) 
     const participantId = partResult.lastID;
     const registeredEvents = [];
 
-    // Validate and register each requested event
+    // Validate and register each requested event (all relay members equal: is_reserve = 0)
     for (const sel of eventSelections) {
       const eventId = typeof sel === 'object' ? sel.eventId : sel;
-      const isReserve = typeof sel === 'object' && sel.isReserve ? 1 : 0;
 
       const validation = await validateCandidateEventRegistration({
         nitId: targetNitId,
         participantId,
         eventId,
-        isReserve,
         isUpdate: false,
         isAdmin: isAdminOrSub
       });
@@ -363,20 +344,18 @@ router.post('/', authenticateToken, optionalPhotoUpload, async (req, res, next) 
 
       await dbAsync.run(
         `INSERT INTO registrations (participant_id, event_id, nit_id, is_reserve, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [participantId, eventId, targetNitId, isReserve, now, now]
+         VALUES (?, ?, ?, 0, ?, ?)`,
+        [participantId, eventId, targetNitId, now, now]
       );
       registeredEvents.push(eventId);
     }
 
-    // Save photo only after candidate and events succeed
-    if (req.file && photoExt) {
-      const photoFilename = saveValidatedPhoto(participantId, req.file.buffer, photoExt);
-      await dbAsync.run('UPDATE participants SET photo_filename = ? WHERE id = ?', [
-        photoFilename,
-        participantId
-      ]);
-    }
+    // Save mandatory photo after candidate and events succeed
+    const photoFilename = saveValidatedPhoto(participantId, req.file.buffer, photoExt);
+    await dbAsync.run('UPDATE participants SET photo_filename = ? WHERE id = ?', [
+      photoFilename,
+      participantId
+    ]);
 
     const nit = await dbAsync.get('SELECT short_name FROM nits WHERE id = ?', [targetNitId]);
 
@@ -388,11 +367,12 @@ router.post('/', authenticateToken, optionalPhotoUpload, async (req, res, next) 
       targetType: 'participant',
       targetId: participantId,
       details: {
-        candidateName: name.trim(),
+        candidateName: cleanName,
         gender,
+        athleteId: cleanAthleteId,
         nit: nit ? nit.short_name : targetNitId,
         eventsCount: registeredEvents.length,
-        hasPhoto: Boolean(req.file),
+        hasPhoto: true,
         byAdmin: isAdminOrSub
       },
       ipAddress: req.ip
@@ -400,7 +380,7 @@ router.post('/', authenticateToken, optionalPhotoUpload, async (req, res, next) 
 
     res.status(201).json({
       success: true,
-      message: `Candidate "${name.trim()}" added successfully with ${registeredEvents.length} event(s).`,
+      message: `Candidate "${cleanName}" added successfully with ${registeredEvents.length} event(s).`,
       participantId
     });
   } catch (err) {
@@ -410,7 +390,7 @@ router.post('/', authenticateToken, optionalPhotoUpload, async (req, res, next) 
 
 /**
  * PUT /api/participants/:id
- * Update participant details, event registrations, and optional photo.
+ * Update participant details, event registrations, and optional replacement photo.
  */
 router.put('/:id', authenticateToken, optionalPhotoUpload, async (req, res, next) => {
   try {
@@ -453,6 +433,13 @@ router.put('/:id', authenticateToken, optionalPhotoUpload, async (req, res, next
       }
     }
 
+    if (removePhoto === true || removePhoto === 'true') {
+      return res.status(400).json({
+        success: false,
+        error: 'Photo is required for every Athletics participant and cannot be removed without replacement.'
+      });
+    }
+
     let photoExt = null;
     if (req.file) {
       photoExt = validatePhotoMagicBytes(req.file.buffer);
@@ -462,11 +449,31 @@ router.put('/:id', authenticateToken, optionalPhotoUpload, async (req, res, next
           error: 'Invalid image file contents. Only valid JPG/JPEG or PNG photos are permitted.'
         });
       }
+    } else if (!existing.photo_filename) {
+      return res.status(400).json({
+        success: false,
+        error: 'Passport-size Photo (JPG or PNG) is required for every Athletics participant.'
+      });
     }
 
     const now = new Date().toISOString();
-    const updatedName = name ? name.trim() : existing.name;
+    const updatedName = String(name !== undefined ? name : existing.name).trim().toUpperCase();
     const updatedGender = gender || existing.gender;
+    const updatedDob = String(dateOfBirth !== undefined ? dateOfBirth : (existing.date_of_birth || '')).trim();
+    const updatedAthleteId = String(athleteId !== undefined ? athleteId : (existing.athlete_id || '')).trim().toUpperCase();
+
+    if (!updatedName) {
+      return res.status(400).json({ success: false, error: 'Candidate name is required.' });
+    }
+    if (!['M', 'F'].includes(updatedGender)) {
+      return res.status(400).json({ success: false, error: 'Category must be M (Men) or F (Women).' });
+    }
+    if (!updatedDob) {
+      return res.status(400).json({ success: false, error: 'Date of Birth is required for every Athletics participant.' });
+    }
+    if (!updatedAthleteId) {
+      return res.status(400).json({ success: false, error: 'Institute ID / Roll No is required for every Athletics participant.' });
+    }
 
     const prevName = existing.name;
     const prevGender = existing.gender;
@@ -480,8 +487,8 @@ router.put('/:id', authenticateToken, optionalPhotoUpload, async (req, res, next
       [
         updatedName,
         updatedGender,
-        dateOfBirth !== undefined ? (dateOfBirth || null) : existing.date_of_birth,
-        athleteId !== undefined ? (athleteId ? athleteId.trim() : null) : existing.athlete_id,
+        updatedDob,
+        updatedAthleteId,
         now,
         participantId
       ]
@@ -498,13 +505,11 @@ router.put('/:id', authenticateToken, optionalPhotoUpload, async (req, res, next
       let validationFailed = null;
       for (const sel of eventSelections) {
         const eventId = typeof sel === 'object' ? sel.eventId : sel;
-        const isReserve = typeof sel === 'object' && sel.isReserve ? 1 : 0;
 
         const validation = await validateCandidateEventRegistration({
           nitId: existing.nit_id,
           participantId,
           eventId,
-          isReserve,
           isUpdate: false,
           isAdmin: isAdminOrSub
         });
@@ -516,8 +521,8 @@ router.put('/:id', authenticateToken, optionalPhotoUpload, async (req, res, next
 
         await dbAsync.run(
           `INSERT INTO registrations (participant_id, event_id, nit_id, is_reserve, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-          [participantId, eventId, existing.nit_id, isReserve, now, now]
+           VALUES (?, ?, ?, 0, ?, ?)`,
+          [participantId, eventId, existing.nit_id, now, now]
         );
       }
 
@@ -531,15 +536,15 @@ router.put('/:id', authenticateToken, optionalPhotoUpload, async (req, res, next
         for (const prev of currentRegs) {
           await dbAsync.run(
             `INSERT INTO registrations (participant_id, event_id, nit_id, is_reserve, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [participantId, prev.event_id, existing.nit_id, prev.is_reserve, now, now]
+             VALUES (?, ?, ?, 0, ?, ?)`,
+            [participantId, prev.event_id, existing.nit_id, now, now]
           );
         }
         return res.status(400).json({ success: false, error: validationFailed });
       }
     }
 
-    // Handle photo replacement / removal after validation passes
+    // Handle photo replacement after validation passes
     let nextPhotoFilename = existing.photo_filename;
     if (req.file && photoExt) {
       nextPhotoFilename = saveValidatedPhoto(participantId, req.file.buffer, photoExt);
@@ -550,11 +555,6 @@ router.put('/:id', authenticateToken, optionalPhotoUpload, async (req, res, next
         nextPhotoFilename,
         participantId
       ]);
-    } else if (removePhoto === true || removePhoto === 'true') {
-      if (existing.photo_filename) {
-        deletePhotoFile(existing.photo_filename);
-      }
-      await dbAsync.run('UPDATE participants SET photo_filename = NULL WHERE id = ?', [participantId]);
     }
 
     await recordAudit({
@@ -566,6 +566,7 @@ router.put('/:id', authenticateToken, optionalPhotoUpload, async (req, res, next
       targetId: participantId,
       details: {
         candidateName: updatedName,
+        athleteId: updatedAthleteId,
         nit: existing.nit_short_name,
         byAdmin: isAdminOrSub,
         eventsUpdated: Array.isArray(eventSelections)

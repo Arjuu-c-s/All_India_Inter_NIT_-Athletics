@@ -69,7 +69,7 @@ router.get('/summary/:nitId', authenticateToken, requireNitAccess, async (req, r
       nit,
       settings: {
         meetName: settings.meet_name,
-        meetYear: settings.meet_year || '26-27',
+        meetYear: settings.meet_year || '2026-27',
         registrationDeadline: settings.registration_deadline,
         isRegistrationOpen: settings.is_registration_open === 1,
         yogaMaxMenPerNit,
@@ -215,9 +215,9 @@ router.post('/participants', authenticateToken, optionalPhotoUpload, async (req,
       return res.status(400).json({ success: false, error: 'Institute (nitId) is required.' });
     }
 
-    const cleanName = String(name || '').trim();
+    const cleanName = String(name || '').trim().toUpperCase();
     const cleanDob = String(dateOfBirth || '').trim();
-    const cleanAthleteId = String(athleteId || '').trim();
+    const cleanAthleteId = String(athleteId || '').trim().toUpperCase();
 
     if (!cleanName) {
       return res.status(400).json({ success: false, error: 'Yoga participant Name is required.' });
@@ -229,7 +229,7 @@ router.post('/participants', authenticateToken, optionalPhotoUpload, async (req,
       return res.status(400).json({ success: false, error: 'Date of Birth is required for every Yoga participant.' });
     }
     if (!cleanAthleteId) {
-      return res.status(400).json({ success: false, error: 'Athlete ID is required for every Yoga participant.' });
+      return res.status(400).json({ success: false, error: 'Institute ID / Roll No is required for every Yoga participant.' });
     }
     if (!req.file) {
       return res.status(400).json({ success: false, error: 'Passport-size Photo (JPG or PNG) is required for every Yoga participant.' });
@@ -345,15 +345,15 @@ router.put('/participants/:id', authenticateToken, optionalPhotoUpload, async (r
       }
     }
 
-    const nextName = req.body.name !== undefined ? String(req.body.name).trim() : existing.name;
+    const nextName = req.body.name !== undefined ? String(req.body.name).trim().toUpperCase() : String(existing.name || '').trim().toUpperCase();
     const nextGender = req.body.gender !== undefined ? req.body.gender : existing.gender;
     const nextDob = req.body.dateOfBirth !== undefined ? String(req.body.dateOfBirth).trim() : existing.date_of_birth;
-    const nextAthleteId = req.body.athleteId !== undefined ? String(req.body.athleteId).trim() : existing.athlete_id;
+    const nextAthleteId = req.body.athleteId !== undefined ? String(req.body.athleteId).trim().toUpperCase() : String(existing.athlete_id || '').trim().toUpperCase();
 
     if (!nextName) return res.status(400).json({ success: false, error: 'Yoga participant Name is required.' });
     if (!['M', 'F'].includes(nextGender)) return res.status(400).json({ success: false, error: 'Category must be Men (M) or Women (F).' });
     if (!nextDob) return res.status(400).json({ success: false, error: 'Date of Birth is required.' });
-    if (!nextAthleteId) return res.status(400).json({ success: false, error: 'Athlete ID is required.' });
+    if (!nextAthleteId) return res.status(400).json({ success: false, error: 'Institute ID / Roll No is required.' });
 
     // Re-check quota if category changed
     if (nextGender !== existing.gender) {

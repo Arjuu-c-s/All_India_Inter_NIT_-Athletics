@@ -39,19 +39,22 @@ export default function Login() {
       </div>
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        {/* Meet Logo & Title */}
+        {/* Meet Logo, Shared Masthead & Title */}
         <div className="text-center">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-600 mx-auto flex items-center justify-center shadow-lg shadow-amber-500/20 border border-amber-400/40">
             <Trophy className="w-9 h-9 text-white" />
           </div>
-          <h2 className="mt-4 text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            All India Inter NIT Calicut 26-27
+          <div className="mt-4 text-[11px] font-bold uppercase tracking-widest text-amber-400">
+            NIT CALICUT
+          </div>
+          <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+            All India Inter NIT Athletics &amp; Yoga 2026-27
           </h2>
-          <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-amber-400">
-            Host: National Institute of Technology Calicut
-          </p>
+          <div className="mt-1 text-xs font-semibold text-slate-300">
+            February 9 to 11
+          </div>
           <p className="mt-1 text-xs text-slate-400">
-            Official Athletics & Yoga Registration Portal • Sports Council
+            Official Registration Portal • Sports Council
           </p>
         </div>
 

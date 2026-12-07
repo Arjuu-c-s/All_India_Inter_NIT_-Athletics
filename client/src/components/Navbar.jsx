@@ -31,27 +31,25 @@ export default function Navbar({ settings, activeSection = 'home', onNavigate })
     <header className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-50 shadow-md no-print">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
-          {/* Brand */}
+          {/* Brand & Shared Three-Line Masthead */}
           <button
             type="button"
             onClick={() => onNavigate && onNavigate('home')}
-            className="flex items-center gap-3 text-left group"
+            className="flex items-center gap-3 text-left group py-1"
           >
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform flex-shrink-0">
               <Trophy className="w-5 h-5 text-white" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-sm sm:text-base tracking-tight text-white">
-                  ALL INDIA INTER NIT CALICUT 26-27
-                </span>
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 hidden sm:inline-block">
-                  NIT CALICUT
-                </span>
+            <div className="leading-tight">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-amber-400">
+                NIT CALICUT
               </div>
-              <p className="text-xs text-slate-400 hidden sm:block">
-                Official Multi-Sport Meet Portal • Sports Council
-              </p>
+              <div className="font-extrabold text-sm sm:text-base tracking-tight text-white">
+                All India Inter NIT Athletics &amp; Yoga 2026-27
+              </div>
+              <div className="text-[11px] font-semibold text-slate-300">
+                February 9 to 11
+              </div>
             </div>
           </button>
 

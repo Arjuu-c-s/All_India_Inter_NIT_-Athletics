@@ -59,13 +59,13 @@ async function seedDemoData() {
     const evLongF = await dbAsync.get('SELECT id FROM events WHERE name = "Long Jump" AND category = "F"');
 
     const sampleAthletes = [
-      { name: 'Arjun Menon', gender: 'M', dob: '2003-05-14', athleteId: 'NITC-2023-B01', chess: 'NITC-101', events: [ev100mM?.id, ev200mM?.id, evRelayM?.id] },
-      { name: 'Kiran George', gender: 'M', dob: '2004-01-20', athleteId: 'NITC-2023-B02', chess: 'NITC-102', events: [ev100mM?.id, evLongM?.id, evRelayM?.id] },
-      { name: 'Vishnu Das', gender: 'M', dob: '2003-09-11', athleteId: 'NITC-2023-B03', chess: 'NITC-103', events: [ev200mM?.id, evRelayM?.id] },
-      { name: 'Adithya Nair', gender: 'M', dob: '2004-03-05', athleteId: 'NITC-2023-B04', chess: 'NITC-104', events: [evRelayM?.id] },
-      { name: 'Rohan Pillai', gender: 'M', dob: '2002-12-18', athleteId: 'NITC-2023-B05', chess: null, events: [{ id: evRelayM?.id, isReserve: 1 }] },
-      { name: 'Deepa Krishnan', gender: 'F', dob: '2004-08-22', athleteId: 'NITC-2023-B06', chess: 'NITC-201', events: [ev100mF?.id, evLongF?.id] },
-      { name: 'Ananya Ramesh', gender: 'F', dob: '2003-11-04', athleteId: 'NITC-2023-B07', chess: null, events: [ev100mF?.id] }
+      { name: 'ARJUN MENON', gender: 'M', dob: '2003-05-14', athleteId: 'NITC-2023-B01', chess: 'NITC-101', events: [ev100mM?.id, ev200mM?.id, evRelayM?.id] },
+      { name: 'KIRAN GEORGE', gender: 'M', dob: '2004-01-20', athleteId: 'NITC-2023-B02', chess: 'NITC-102', events: [ev100mM?.id, evLongM?.id, evRelayM?.id] },
+      { name: 'VISHNU DAS', gender: 'M', dob: '2003-09-11', athleteId: 'NITC-2023-B03', chess: 'NITC-103', events: [ev200mM?.id, evRelayM?.id] },
+      { name: 'ADITHYA NAIR', gender: 'M', dob: '2004-03-05', athleteId: 'NITC-2023-B04', chess: 'NITC-104', events: [evRelayM?.id] },
+      { name: 'ROHAN PILLAI', gender: 'M', dob: '2002-12-18', athleteId: 'NITC-2023-B05', chess: null, events: [evRelayM?.id] },
+      { name: 'DEEPA KRISHNAN', gender: 'F', dob: '2004-08-22', athleteId: 'NITC-2023-B06', chess: 'NITC-201', events: [ev100mF?.id, evLongF?.id] },
+      { name: 'ANANYA RAMESH', gender: 'F', dob: '2003-11-04', athleteId: 'NITC-2023-B07', chess: null, events: [ev100mF?.id] }
     ];
 
     for (const a of sampleAthletes) {
@@ -80,12 +80,11 @@ async function seedDemoData() {
         for (const ev of a.events) {
           if (!ev) continue;
           const eventId = typeof ev === 'object' ? ev.id : ev;
-          const isReserve = typeof ev === 'object' && ev.isReserve ? 1 : 0;
           if (eventId) {
             await dbAsync.run(
               `INSERT OR IGNORE INTO registrations (participant_id, event_id, nit_id, is_reserve, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?)`,
-              [res.lastID, eventId, nitc.id, isReserve, now, now]
+               VALUES (?, ?, ?, 0, ?, ?)`,
+              [res.lastID, eventId, nitc.id, now, now]
             );
           }
         }

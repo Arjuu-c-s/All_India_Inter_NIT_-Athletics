@@ -135,7 +135,7 @@ router.post('/', authenticateToken, optionalPhotoUpload, async (req, res, next) 
       return res.status(400).json({ success: false, error: 'Role must be "manager" or "staff".' });
     }
 
-    const cleanName = String(name || '').trim();
+    const cleanName = String(name || '').trim().toUpperCase();
     const cleanPhone = normalizePhone(phone);
 
     if (!cleanName) {
@@ -250,7 +250,7 @@ router.put('/:id', authenticateToken, optionalPhotoUpload, async (req, res, next
       return res.status(400).json({ success: false, error: 'Role must be "manager" or "staff".' });
     }
 
-    const nextName = req.body.name !== undefined ? String(req.body.name).trim() : existing.name;
+    const nextName = req.body.name !== undefined ? String(req.body.name).trim().toUpperCase() : String(existing.name || '').trim().toUpperCase();
     const nextPhone = req.body.phone !== undefined ? normalizePhone(req.body.phone) : existing.phone;
 
     if (!nextName) {
@@ -438,7 +438,7 @@ router.get('/reports/:id/idcard', authenticateToken, async (req, res, next) => {
     });
 
     const safeName = (official.name || 'Official').replace(/[^a-zA-Z0-9]/g, '_');
-    const filename = `Temp_ID_Card_${official.role}_${safeName}_${official.id}.pdf`;
+    const filename = `ID_Card_${official.role}_${safeName}_${official.id}.pdf`;
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

@@ -26,7 +26,7 @@ const VALID_PNG_BUFFER = Buffer.from(
 
 async function runTests() {
   console.log('\n===============================================================');
-  console.log('   ALL INDIA INTER NIT CALICUT 26-27 - INTEGRATION TEST SUITE');
+  console.log('   ALL INDIA INTER NIT ATHLETICS & YOGA 2026-27 - TEST SUITE');
   console.log('===============================================================\n');
 
   await initializeDatabase();
@@ -98,9 +98,9 @@ async function runTests() {
   let subAdminToken = '';
 
   // 1. Authentication, Branding & Role Separation
-  await test('Branding & Health Check report All India Inter NIT Calicut 26-27', async () => {
+  await test('Branding & Health Check report All India Inter NIT Athletics & Yoga 2026-27', async () => {
     const h = await apiCall('/health');
-    if (!h.ok || h.data.meet !== 'All India Inter NIT Calicut 26-27') {
+    if (!h.ok || h.data.meet !== 'All India Inter NIT Athletics & Yoga 2026-27') {
       throw new Error(`Unexpected health meet title: ${JSON.stringify(h.data)}`);
     }
   });
@@ -152,12 +152,10 @@ async function runTests() {
     });
     subAdminToken = loginRes.data.token;
 
-    // Sub-admin CAN update Athletics 4 settings and Yoga quotas
+    // Sub-admin CAN update Athletics individual limits (relay team size fixed at 6) and Yoga quotas
     const athSet = await apiCall('/settings/athletics', 'PUT', {
       maxIndividualPerNit: 2,
-      maxNonRelayPerCandidate: 3,
-      relayRosterSize: 4,
-      relayReserveSlots: 2
+      maxNonRelayPerCandidate: 3
     }, subAdminToken);
     const yogaSet = await apiCall('/settings/yoga', 'PUT', {
       yogaMaxMenPerNit: 2,
@@ -175,78 +173,167 @@ async function runTests() {
     }
   });
 
-  // 4. Athletics Registration Rules, Overflow & Dynamic Limits
+  // 4. Athletics Required Fields, Uppercase, Relay 6-Member Rule, Overflow & Bib Unassignment
   let multiEventParticipantId = null;
 
-  await test('Athletics enforces Max/NIT, Dynamic Non-Relay limit, Relay exemption & M/F rules', async () => {
+  function makeAthForm({ nitId, name, gender = 'M', dob = '2003-05-14', athleteId = 'ID-001', events = [], includePhoto = true }) {
+    const fd = new FormData();
+    if (nitId) fd.append('nitId', String(nitId));
+    if (name !== undefined) fd.append('name', name);
+    fd.append('gender', gender);
+    if (dob !== undefined) fd.append('dateOfBirth', dob);
+    if (athleteId !== undefined) fd.append('athleteId', athleteId);
+    fd.append('eventSelections', JSON.stringify(events));
+    if (includePhoto) {
+      fd.append('photo', new Blob([VALID_PNG_BUFFER], { type: 'image/png' }), 'athlete.png');
+    }
+    return fd;
+  }
+
+  await test('Athletics enforces mandatory fields, auto-uppercase, 6-member relay teams & Bib unassignment', async () => {
     const ev100mM = await dbAsync.get("SELECT id FROM events WHERE name = '100m Sprint' AND category = 'M'");
     const ev200mM = await dbAsync.get("SELECT id FROM events WHERE name = '200m Sprint' AND category = 'M'");
     const ev400mM = await dbAsync.get("SELECT id FROM events WHERE name = '400m Run' AND category = 'M'");
     const ev800mM = await dbAsync.get("SELECT id FROM events WHERE name = '800m Run' AND category = 'M'");
     const ev4x100M = await dbAsync.get("SELECT id FROM events WHERE name = '4x100m Relay' AND category = 'M'");
-    const ev4x400M = await dbAsync.get("SELECT id FROM events WHERE name = '4x400m Relay' AND category = 'M'");
 
-    const p1 = await apiCall('/participants', 'POST', {
+    // Reject missing photo, DOB, or Institute ID / Roll No
+    const noPhotoRes = await apiCall('/participants', 'POST', makeAthForm({
+      nitId: nitc.id, name: 'No Photo', includePhoto: false
+    }), memberTokenNitc);
+    if (noPhotoRes.ok) throw new Error('Allowed Athletics participant without photo');
+
+    const noDobRes = await apiCall('/participants', 'POST', makeAthForm({
+      nitId: nitc.id, name: 'No DOB', dob: ''
+    }), memberTokenNitc);
+    if (noDobRes.ok) throw new Error('Allowed Athletics participant without DOB');
+
+    const noIdRes = await apiCall('/participants', 'POST', makeAthForm({
+      nitId: nitc.id, name: 'No Inst ID', athleteId: ''
+    }), memberTokenNitc);
+    if (noIdRes.ok) throw new Error('Allowed Athletics participant without Institute ID / Roll No');
+
+    // Register primary candidate with lowercase inputs -> verify auto-UPPERCASE on save
+    const p1 = await apiCall('/participants', 'POST', makeAthForm({
       nitId: nitc.id,
-      name: 'Vikram Menon',
-      gender: 'M',
-      eventSelections: [
-        { eventId: ev100mM.id },
-        { eventId: ev200mM.id },
-        { eventId: ev400mM.id },
-        { eventId: ev4x100M.id, isReserve: false },
-        { eventId: ev4x400M.id, isReserve: true }
-      ]
-    }, memberTokenNitc);
+      name: 'vikram menon',
+      athleteId: 'nitc-b2201cs',
+      events: [{ eventId: ev100mM.id }, { eventId: ev200mM.id }, { eventId: ev400mM.id }, { eventId: ev4x100M.id }]
+    }), memberTokenNitc);
     if (!p1.ok) throw new Error(p1.data.error);
     multiEventParticipantId = p1.data.participantId;
 
-    // Duplicate name under NITT to verify ID-based row export
-    const pSame = await apiCall('/participants', 'POST', {
-      nitId: nitt.id,
-      name: 'Vikram Menon',
-      gender: 'M',
-      eventSelections: [{ eventId: ev100mM.id }]
-    }, memberTokenNitt);
+    const savedP1 = await dbAsync.get('SELECT name, athlete_id FROM participants WHERE id = ?', [multiEventParticipantId]);
+    if (savedP1.name !== 'VIKRAM MENON' || savedP1.athlete_id !== 'NITC-B2201CS') {
+      throw new Error(`Expected UPPERCASE saved fields, got ${JSON.stringify(savedP1)}`);
+    }
+
+    // Add 5 more athletes to complete the 6-member relay team; check 7th is blocked
+    for (let r = 2; r <= 6; r++) {
+      const rRes = await apiCall('/participants', 'POST', makeAthForm({
+        nitId: nitc.id,
+        name: `relay runner ${r}`,
+        athleteId: `nitc-r0${r}`,
+        events: [{ eventId: ev4x100M.id }]
+      }), memberTokenNitc);
+      if (!rRes.ok) throw new Error(`Relay member ${r} failed: ${rRes.data.error}`);
+    }
+
+    const r7 = await apiCall('/participants', 'POST', makeAthForm({
+      nitId: nitc.id,
+      name: 'relay runner 7',
+      athleteId: 'nitc-r07',
+      events: [{ eventId: ev4x100M.id }]
+    }), memberTokenNitc);
+    if (r7.ok) throw new Error('Allowed 7th participant in a 6-member relay team!');
+
+    // Duplicate name under NITT with lowercase -> verify ID-based row export + 4-event overflow
+    const pSame = await apiCall('/participants', 'POST', makeAthForm({
+      nitId: nitt.id, name: 'vikram menon', athleteId: 'nitt-01', events: [{ eventId: ev100mM.id }]
+    }), memberTokenNitt);
     if (!pSame.ok) throw new Error(pSame.data.error);
 
-    // 4-event overflow case via Athletics Settings limit = 4 -> test -> restore to 3
     await apiCall('/settings/athletics', 'PUT', { maxNonRelayPerCandidate: 4 }, subAdminToken);
-    const p4 = await apiCall('/participants', 'POST', {
+    const p4 = await apiCall('/participants', 'POST', makeAthForm({
       nitId: nitt.id,
       name: 'Overflow Runner',
-      gender: 'M',
-      eventSelections: [
+      athleteId: 'NITT-OVR-04',
+      events: [
         { eventId: ev100mM.id },
         { eventId: ev200mM.id },
         { eventId: ev400mM.id },
         { eventId: ev800mM.id }
       ]
-    }, memberTokenNitt);
+    }), memberTokenNitt);
     if (!p4.ok) throw new Error(p4.data.error);
     await apiCall('/settings/athletics', 'PUT', { maxNonRelayPerCandidate: 3 }, subAdminToken);
 
-    // Assign Bib Numbers
+    // Assign Bib Numbers then test Bib Number Unassignment + authorization + audit log
     await apiCall('/admin/bib-numbers/bulk-assign', 'POST', { strategy: 'institute_prefix' }, subAdminToken);
+
+    const memberUnassign = await apiCall('/admin/bib-numbers/unassign', 'POST', {
+      participantId: multiEventParticipantId
+    }, memberTokenNitc);
+    if (memberUnassign.status !== 403) {
+      throw new Error(`Member should be blocked (403) from unassigning Bib Number, got ${memberUnassign.status}`);
+    }
+
+    const subUnassign = await apiCall('/admin/bib-numbers/unassign', 'POST', {
+      participantId: multiEventParticipantId
+    }, subAdminToken);
+    if (!subUnassign.ok) throw new Error(`Bib unassign failed: ${subUnassign.data.error}`);
+
+    const afterUnassign = await dbAsync.get('SELECT id, chess_number FROM participants WHERE id = ?', [multiEventParticipantId]);
+    if (!afterUnassign || afterUnassign.chess_number !== null) {
+      throw new Error('Participant was deleted or Bib Number not cleared on unassign');
+    }
+
+    const auditEntry = await dbAsync.get(
+      "SELECT action FROM audit_logs WHERE action = 'BIB_NUMBER_UNASSIGNED' AND target_id = ?",
+      [String(multiEventParticipantId)]
+    );
+    if (!auditEntry) throw new Error('BIB_NUMBER_UNASSIGNED missing in audit_logs');
+
+    // Re-assign a bib number cleanly before report generation
+    await apiCall('/admin/bib-numbers/assign', 'POST', {
+      participantId: multiEventParticipantId,
+      bibNumber: 'NITC-101'
+    }, subAdminToken);
   });
 
-  // 5. Institute-wise Athletics Excel Export (1 row per participant + Event 1..3 + Relay Event 1..2 columns)
-  await test('Institute-wise Athletics Excel has separate Event 1..3 & Relay Event 1..2 columns per participant row', async () => {
-    const res = await fetch(`${baseUrl}/reports/institutes/excel`, {
+  // 5. Institute-wise Athletics Excel Export (Selected NIT only, 3-line masthead, Event 1..3 & Relay 1..2)
+  await test('Institute-wise Athletics Excel exports only selected NIT with 3-line masthead and Event 1..3 + Relay 1..2', async () => {
+    // Missing nitId must be rejected for Admin/Sub-admin
+    const noNitRes = await fetch(`${baseUrl}/reports/institutes/excel`, {
+      headers: { Authorization: `Bearer ${subAdminToken}` }
+    });
+    if (noNitRes.status !== 400) {
+      throw new Error(`Expected 400 when nitId omitted on Admin institute Excel export, got ${noNitRes.status}`);
+    }
+
+    const res = await fetch(`${baseUrl}/reports/institutes/excel?nitId=${nitt.id}`, {
       headers: { Authorization: `Bearer ${subAdminToken}` }
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(Buffer.from(await res.arrayBuffer()));
-    if (wb.worksheets.length !== 32) {
-      throw new Error(`Expected 32 NIT worksheets, got ${wb.worksheets.length}`);
+    if (wb.worksheets.length !== 1) {
+      throw new Error(`Expected exactly 1 selected-NIT worksheet, got ${wb.worksheets.length}`);
     }
 
-    const nittSheet = wb.worksheets.find((s) => s.name.startsWith('NITT'));
-    const headers = nittSheet.getRow(4).values.slice(1);
+    const nittSheet = wb.worksheets[0];
+    if (
+      nittSheet.getRow(1).getCell(1).value !== 'NIT CALICUT' ||
+      nittSheet.getRow(2).getCell(1).value !== 'All India Inter NIT Calicut 26-27' ||
+      nittSheet.getRow(3).getCell(1).value !== 'February 9 to 11'
+    ) {
+      throw new Error('Missing exact 3-line masthead in Institute Excel worksheet');
+    }
+
+    const headers = nittSheet.getRow(6).values.slice(1);
     const expected = [
-      'Sl. No.', 'Bib Number', 'Candidate Name', 'Institute', 'Category', 'Athlete ID',
+      'Sl. No.', 'Bib Number', 'Candidate Name', 'Institute', 'Category', 'Institute ID / Roll No',
       'Event 1', 'Event 2', 'Event 3', 'Relay Event 1', 'Relay Event 2'
     ];
     if (JSON.stringify(headers) !== JSON.stringify(expected)) {
@@ -255,14 +342,14 @@ async function runTests() {
 
     let overflowFound = false;
     nittSheet.eachRow((row, rIdx) => {
-      if (rIdx <= 4) return;
-      if (row.getCell(3).value === 'Overflow Runner') {
+      if (rIdx <= 6) return;
+      if (row.getCell(3).value === 'OVERFLOW RUNNER') {
         const e3 = String(row.getCell(9).value || '');
         if (!e3.includes('; ')) throw new Error(`Expected semicolon overflow in Event 3 cell, got "${e3}"`);
         overflowFound = true;
       }
     });
-    if (!overflowFound) throw new Error('Overflow Runner missing in NITT worksheet');
+    if (!overflowFound) throw new Error('OVERFLOW RUNNER missing in NITT worksheet');
   });
 
   // 6. Yoga Registration: Required Fields, M/F Separate Quotas, Isolation, PDF & Excel Exports
@@ -392,7 +479,49 @@ async function runTests() {
       if (!rSt.ok) throw new Error(rSt.data.error);
     }
 
-    // Now final Yoga & Athletics submissions succeed!
+    // Now add an incomplete relay entry to NITT and verify NITT cannot submit with < 6 relay members
+    const ev4x400M = await dbAsync.get("SELECT id FROM events WHERE name = '4x400m Relay' AND category = 'M'");
+    const nittMgr = new FormData();
+    nittMgr.append('sport', 'athletics');
+    nittMgr.append('role', 'manager');
+    nittMgr.append('name', 'nitt manager');
+    nittMgr.append('phone', '9876543211');
+    nittMgr.append('photo', new Blob([VALID_PNG_BUFFER], { type: 'image/png' }), 'nm.png');
+    await apiCall('/officials', 'POST', nittMgr, memberTokenNitt);
+
+    // Check saved official name auto-uppercased
+    const savedMgr = await dbAsync.get('SELECT name FROM sport_officials WHERE id = ?', [athManagerId]);
+    if (savedMgr.name !== 'RAJAN NAIR') throw new Error(`Official name not uppercased: ${savedMgr.name}`);
+
+    const nittRelay1 = await apiCall('/participants', 'POST', makeAthForm({
+      nitId: nitt.id,
+      name: 'nitt partial relay 1',
+      athleteId: 'nitt-rel-1',
+      events: [{ eventId: ev4x400M.id }]
+    }), memberTokenNitt);
+    if (!nittRelay1.ok) throw new Error(nittRelay1.data.error);
+
+    const badIncompleteRelaySubmit = await apiCall(`/registrations/submit/${nitt.id}`, 'POST', {}, memberTokenNitt);
+    if (badIncompleteRelaySubmit.ok) {
+      throw new Error('Allowed Athletics submission with incomplete relay team (< 4 members)!');
+    }
+
+    // Complete minimum 4 members for NITT relay team -> submission must now succeed!
+    for (let r = 2; r <= 4; r++) {
+      const rr = await apiCall('/participants', 'POST', makeAthForm({
+        nitId: nitt.id,
+        name: `nitt relay ${r}`,
+        athleteId: `nitt-rel-${r}`,
+        events: [{ eventId: ev4x400M.id }]
+      }), memberTokenNitt);
+      if (!rr.ok) throw new Error(rr.data.error);
+    }
+    const okNittSubmit = await apiCall(`/registrations/submit/${nitt.id}`, 'POST', {}, memberTokenNitt);
+    if (!okNittSubmit.ok) {
+      throw new Error(`Submission with 4 relay members failed: ${okNittSubmit.data.error}`);
+    }
+
+    // NITC has 6/6 relay members (at most 6) + 1 manager, so final Yoga & Athletics submissions succeed!
     const okSubAth = await apiCall(`/registrations/submit/${nitc.id}`, 'POST', {}, memberTokenNitc);
     const okSubYog = await apiCall(`/yoga/submit/${nitc.id}`, 'POST', {}, memberTokenNitc);
     if (!okSubAth.ok || !okSubYog.ok) {
@@ -410,7 +539,12 @@ async function runTests() {
       throw new Error(`/logo invalid response: type=${logoType}, bytes=${logoBuf.length}`);
     }
 
+    const ev100 = await dbAsync.get("SELECT id FROM events WHERE name = '100m Sprint' AND category = 'M'");
     const urls = [
+      `/reports/events/excel`,
+      `/reports/export-excel`,
+      `/reports/event/${ev100.id}/pdf`,
+      `/reports/institute/${nitc.id}/pdf`,
       `/yoga/reports/institute/${nitc.id}/pdf`,
       `/yoga/reports/institute/${nitc.id}/excel`,
       `/yoga/reports/institutes/excel`,
@@ -432,6 +566,15 @@ async function runTests() {
         const wb = new ExcelJS.Workbook();
         await wb.xlsx.load(buf);
         if (wb.worksheets.length === 0) throw new Error(`${u} returned 0 worksheets`);
+        for (const ws of wb.worksheets) {
+          if (
+            ws.getRow(1).getCell(1).value !== 'NIT CALICUT' ||
+            ws.getRow(2).getCell(1).value !== 'All India Inter NIT Calicut 26-27' ||
+            ws.getRow(3).getCell(1).value !== 'February 9 to 11'
+          ) {
+            throw new Error(`Missing 3-line masthead on worksheet "${ws.name}" in ${u}`);
+          }
+        }
       } else {
         if (buf.slice(0, 4).toString() !== '%PDF') throw new Error(`${u} did not return valid PDF`);
       }

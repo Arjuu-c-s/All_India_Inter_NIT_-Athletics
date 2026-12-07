@@ -33,7 +33,7 @@ export default function LandingPage({ settings, onSelectSection }) {
           title: 'Yoga',
           subtitle: 'Men & Women Yoga Delegation',
           description:
-            'Register Yoga participants (Name, Photo, Men/Women Category, DOB, Athlete ID), track separate Men & Women quotas, add your Yoga Manager & Staff, and export PDF/Excel.',
+            'Register Yoga participants (Name, Photo, Men/Women Category, DOB, Institute ID / Roll No), track separate Men & Women quotas, add your Yoga Manager & Staff, and export PDF/Excel.',
           icon: Sparkles,
           accent: 'from-teal-600 to-emerald-600',
           border: 'border-teal-200 hover:border-teal-400',
@@ -75,7 +75,7 @@ export default function LandingPage({ settings, onSelectSection }) {
           title: 'Athletics',
           subtitle: 'Events, Bib Numbers, Quotas, Officials & ID Cards',
           description:
-            'Manage Athletics limits (Max per NIT, Max Non-Relay, Relay Roster & Reserves), events, participant records, Bib Numbers, Managers & Staff, ID Cards, and PDF/Excel reports.',
+            'Manage Athletics limits (Max per NIT, Max Non-Relay, 6-member Relay Teams), events, participant records, Bib Numbers, Managers & Staff, ID Cards, and PDF/Excel reports.',
           icon: Trophy,
           accent: 'from-amber-500 to-amber-600',
           border: 'border-amber-200 hover:border-amber-400',
@@ -116,7 +116,7 @@ export default function LandingPage({ settings, onSelectSection }) {
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-            All India Inter NIT Calicut 26-27
+            All India Inter NIT Athletics & Yoga 2026-27
           </h1>
           <p className="text-sm text-slate-300 max-w-2xl">
             {isMember

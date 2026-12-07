@@ -131,7 +131,7 @@ export default function MemberDashboard() {
         <div>
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
-              ATHLETICS DELEGATION PORTAL • ALL INDIA INTER NIT CALICUT 26-27
+              ATHLETICS DELEGATION PORTAL • ALL INDIA INTER NIT ATHLETICS & YOGA 2026-27
             </span>
             <span className="text-slate-400 text-xs">Code: {summary?.nit?.code}</span>
           </div>
@@ -239,6 +239,7 @@ export default function MemberDashboard() {
             <div className="text-xs font-semibold text-slate-800 mt-1.5 space-y-0.5">
               <div>• Max {maxIndividualPerNit} candidate{maxIndividualPerNit === 1 ? '' : 's'} per ind. event</div>
               <div>• Max {maxNonRelayPerCandidate} non-relay event{maxNonRelayPerCandidate === 1 ? '' : 's'} per candidate</div>
+              <div>• Relay teams: 4 to 6 equal athletes</div>
             </div>
           </div>
         </div>
@@ -331,7 +332,7 @@ export default function MemberDashboard() {
                     <th className="py-2.5 px-4">Bib No.</th>
                     <th className="py-2.5 px-4">Candidate Full Name</th>
                     <th className="py-2.5 px-4">Cat.</th>
-                    <th className="py-2.5 px-4">Athlete ID</th>
+                    <th className="py-2.5 px-4">Institute ID / Roll No</th>
                     <th className="py-2.5 px-4">Registered Events</th>
                     <th className="py-2.5 px-4 text-center">Quota Status</th>
                     {!isLocked && <th className="py-2.5 px-4 text-right">Actions</th>}
@@ -476,7 +477,7 @@ export default function MemberDashboard() {
         onClose={() => setIsSubmitConfirmOpen(false)}
         onConfirm={handleSubmitFinalRegistration}
         title="Submit Final Athletics Registration?"
-        message="Are you sure you want to finalize and submit your institute's Athletics entries? Make sure your 1 required Athletics Manager (with name, phone, and photo) has also been added. Once submitted, entries are locked."
+        message="Are you sure you want to finalize and submit your institute's Athletics entries? Ensure all entered relay teams have 4 to 6 athletes and your 1 required Athletics Manager (name, phone, photo) has been added. Once submitted, entries are locked."
         confirmText="Confirm & Submit"
         loading={submitting}
       />

@@ -17,10 +17,10 @@ export default function MeetSettingsPage({ onSettingsUpdated }) {
   const [success, setSuccess] = useState(null);
 
   const [form, setForm] = useState({
-    meetName: 'All India Inter NIT Calicut 26-27',
-    meetYear: '26-27',
+    meetName: 'All India Inter NIT Athletics & Yoga 2026-27',
+    meetYear: '2026-27',
     hostInstitute: 'National Institute of Technology Calicut',
-    meetDates: '',
+    meetDates: 'February 9 to 11',
     meetVenue: '',
     registrationDeadline: '',
     isRegistrationOpen: true
@@ -59,8 +59,8 @@ export default function MeetSettingsPage({ onSettingsUpdated }) {
       const res = await api.getSettings();
       if (res.success && res.settings) {
         setForm({
-          meetName: res.settings.meetName || 'All India Inter NIT Calicut 26-27',
-          meetYear: res.settings.meetYear || '26-27',
+          meetName: res.settings.meetName || 'All India Inter NIT Athletics & Yoga 2026-27',
+          meetYear: res.settings.meetYear || '2026-27',
           hostInstitute: res.settings.hostInstitute || '',
           meetDates: res.settings.meetDates || '',
           meetVenue: res.settings.meetVenue || '',
@@ -150,7 +150,7 @@ export default function MeetSettingsPage({ onSettingsUpdated }) {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <div className="bg-slate-900 rounded-2xl p-6 text-white shadow-xl border border-slate-800">
         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-          GLOBAL MEET CONFIGURATION • ALL INDIA INTER NIT CALICUT 26-27
+          GLOBAL MEET CONFIGURATION • ALL INDIA INTER NIT ATHLETICS & YOGA 2026-27
         </span>
         <h1 className="text-xl sm:text-2xl font-extrabold text-white mt-1">
           {isAdmin ? 'Meet Settings & Admin Credentials' : 'Meet Settings'}

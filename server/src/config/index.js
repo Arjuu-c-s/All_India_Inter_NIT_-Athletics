@@ -37,13 +37,13 @@ const config = {
 
   // Meet registration defaults
   defaults: {
-    meetName: 'All India Inter NIT Calicut 26-27',
-    meetYear: '26-27',
+    meetName: 'All India Inter NIT Athletics & Yoga 2026-27',
+    meetYear: '2026-27',
     hostInstitute: 'National Institute of Technology Calicut',
+    meetDates: 'February 9 to 11',
     maxIndividualPerNit: 2,
     maxNonRelayPerCandidate: 3,
-    relayRosterSize: 4,
-    relayReserveSlots: 2,
+    relayRosterSize: 6,
     yogaMaxMenPerNit: 5,
     yogaMaxWomenPerNit: 5,
     timezone: 'Asia/Kolkata', // IST (UTC+05:30)

@@ -63,7 +63,7 @@ router.get('/:id', authenticateToken, async (req, res, next) => {
 
     const participants = await dbAsync.all(
       `SELECT p.*,
-              GROUP_CONCAT(e.name || (CASE WHEN r.is_reserve = 1 THEN ' (Reserve)' ELSE '' END), ', ') as registered_events,
+              GROUP_CONCAT(e.name, ', ') as registered_events,
               COUNT(r.id) as event_count
        FROM participants p
        LEFT JOIN registrations r ON p.id = r.participant_id

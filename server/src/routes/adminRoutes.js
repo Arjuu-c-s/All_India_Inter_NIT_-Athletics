@@ -793,20 +793,24 @@ async function handleAssignBibNumber(req, res, next) {
     }
 
     const trimmedBib = rawBib ? String(rawBib).trim() : null;
+    if (!trimmedBib) {
+      return res.status(400).json({
+        success: false,
+        error: 'Bib Number is required. Use the Unassign Bib Number action to clear an existing Bib Number.'
+      });
+    }
 
     // Check duplicate Bib Number across entire meet
-    if (trimmedBib) {
-      const existing = await dbAsync.get(
-        'SELECT id, name, nit_id FROM participants WHERE chess_number = ? AND id != ?',
-        [trimmedBib, participantId]
-      );
-      if (existing) {
-        const ownerNit = await dbAsync.get('SELECT short_name FROM nits WHERE id = ?', [existing.nit_id]);
-        return res.status(400).json({
-          success: false,
-          error: `Bib Number "${trimmedBib}" is already assigned to "${existing.name}" (${ownerNit ? ownerNit.short_name : 'NIT'}). Bib Numbers must be unique across the entire meet.`
-        });
-      }
+    const existing = await dbAsync.get(
+      'SELECT id, name, nit_id FROM participants WHERE chess_number = ? AND id != ?',
+      [trimmedBib, participantId]
+    );
+    if (existing) {
+      const ownerNit = await dbAsync.get('SELECT short_name FROM nits WHERE id = ?', [existing.nit_id]);
+      return res.status(400).json({
+        success: false,
+        error: `Bib Number "${trimmedBib}" is already assigned to "${existing.name}" (${ownerNit ? ownerNit.short_name : 'NIT'}). Bib Numbers must be unique across the entire meet.`
+      });
     }
 
     const previousBib = participant.chess_number;
@@ -835,7 +839,7 @@ async function handleAssignBibNumber(req, res, next) {
 
     res.json({
       success: true,
-      message: `Bib Number "${trimmedBib || 'Unassigned'}" assigned to ${participant.name}.`,
+      message: `Bib Number "${trimmedBib}" assigned to ${participant.name}.`,
       participantId,
       bibNumber: trimmedBib,
       chessNumber: trimmedBib
@@ -845,8 +849,74 @@ async function handleAssignBibNumber(req, res, next) {
   }
 }
 
+/**
+ * Shared handler: Unassign (clear) a Bib Number without deleting the participant
+ * Restricted strictly to Admin and Sub-admin.
+ */
+async function handleUnassignBibNumber(req, res, next) {
+  try {
+    const participantId = req.body.participantId || req.params.participantId;
+    if (!participantId) {
+      return res.status(400).json({ success: false, error: 'Participant ID is required.' });
+    }
+
+    const participant = await dbAsync.get(
+      `SELECT p.*, n.short_name as nit_short_name
+       FROM participants p
+       JOIN nits n ON p.nit_id = n.id
+       WHERE p.id = ?`,
+      [participantId]
+    );
+
+    if (!participant) {
+      return res.status(404).json({ success: false, error: 'Participant not found.' });
+    }
+
+    if (!participant.chess_number) {
+      return res.status(400).json({
+        success: false,
+        error: `Participant "${participant.name}" does not currently have an assigned Bib Number.`
+      });
+    }
+
+    const previousBib = participant.chess_number;
+    const now = new Date().toISOString();
+
+    await dbAsync.run(
+      'UPDATE participants SET chess_number = NULL, updated_at = ? WHERE id = ?',
+      [now, participantId]
+    );
+
+    await recordAudit({
+      userId: req.user.id,
+      username: req.user.username,
+      role: req.user.role,
+      action: 'BIB_NUMBER_UNASSIGNED',
+      targetType: 'participant',
+      targetId: participantId,
+      details: {
+        candidateName: participant.name,
+        nit: participant.nit_short_name,
+        previousBibNumber: previousBib
+      },
+      ipAddress: req.ip
+    });
+
+    res.json({
+      success: true,
+      message: `Bib Number "${previousBib}" unassigned from ${participant.name}.`,
+      participantId: participant.id,
+      previousBibNumber: previousBib
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 router.post('/chess-numbers/assign', requireRole('admin', 'sub_admin'), handleAssignBibNumber);
 router.post('/bib-numbers/assign', requireRole('admin', 'sub_admin'), handleAssignBibNumber);
+router.post('/chess-numbers/unassign', requireRole('admin', 'sub_admin'), handleUnassignBibNumber);
+router.post('/bib-numbers/unassign', requireRole('admin', 'sub_admin'), handleUnassignBibNumber);
 
 /**
  * Shared handler: Auto-generate and assign Bib Numbers for unassigned candidates

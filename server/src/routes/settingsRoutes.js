@@ -8,14 +8,16 @@ function serializeSettings(settings) {
   return {
     id: settings.id,
     meetName: settings.meet_name,
-    meetYear: settings.meet_year || '26-27',
+    meetYear: settings.meet_year || '2026-27',
     hostInstitute: settings.host_institute,
-    meetDates: settings.meet_dates,
+    meetDates: settings.meet_dates || 'February 9 to 11',
     meetVenue: settings.meet_venue,
     registrationDeadline: settings.registration_deadline,
     isRegistrationOpen: settings.is_registration_open === 1,
-    relayRosterSize: settings.relay_roster_size,
-    relayReserveSlots: settings.relay_reserve_slots,
+    relayRosterSize: 6,
+    relayTeamSize: 6,
+    relayMinTeamSize: 4,
+    relayMaxTeamSize: 6,
     maxIndividualPerNit: settings.max_individual_per_nit,
     maxNonRelayPerCandidate: settings.max_non_relay_per_candidate,
     yogaMaxMenPerNit: settings.yoga_max_men_per_nit ?? 5,
@@ -59,8 +61,6 @@ router.put('/', authenticateToken, requireRole('admin', 'sub_admin'), async (req
       meetVenue,
       registrationDeadline,
       isRegistrationOpen,
-      relayRosterSize,
-      relayReserveSlots,
       maxIndividualPerNit,
       maxNonRelayPerCandidate,
       yogaMaxMenPerNit,
@@ -129,14 +129,14 @@ router.put('/', authenticateToken, requireRole('admin', 'sub_admin'), async (req
        WHERE id = 1`,
       [
         meetName !== undefined ? meetName.trim() : existing.meet_name,
-        meetYear !== undefined ? String(meetYear).trim() : (existing.meet_year || '26-27'),
+        meetYear !== undefined ? String(meetYear).trim() : (existing.meet_year || '2026-27'),
         hostInstitute !== undefined ? hostInstitute.trim() : existing.host_institute,
         meetDates !== undefined ? meetDates.trim() : existing.meet_dates,
         meetVenue !== undefined ? meetVenue.trim() : existing.meet_venue,
         registrationDeadline || existing.registration_deadline,
         isRegistrationOpen !== undefined ? (isRegistrationOpen ? 1 : 0) : existing.is_registration_open,
-        relayRosterSize !== undefined ? parseInt(relayRosterSize, 10) : existing.relay_roster_size,
-        relayReserveSlots !== undefined ? parseInt(relayReserveSlots, 10) : existing.relay_reserve_slots,
+        6,
+        0,
         maxIndividualPerNit !== undefined ? parseInt(maxIndividualPerNit, 10) : existing.max_individual_per_nit,
         maxNonRelayPerCandidate !== undefined ? parseInt(maxNonRelayPerCandidate, 10) : existing.max_non_relay_per_candidate,
         yogaMaxMenPerNit !== undefined ? parseInt(yogaMaxMenPerNit, 10) : (existing.yoga_max_men_per_nit ?? 5),
@@ -174,15 +174,14 @@ router.put('/', authenticateToken, requireRole('admin', 'sub_admin'), async (req
 
 /**
  * PUT /api/settings/athletics
- * Update only the 4 Athletics rules/limits inside the Athletics workspace (Admin & Sub-admin)
+ * Update Athletics participation limits inside the Athletics workspace (Admin & Sub-admin)
+ * Relay team size is fixed at 6 equal members with no reserves.
  */
 router.put('/athletics', authenticateToken, requireRole('admin', 'sub_admin'), async (req, res, next) => {
   try {
     const {
       maxIndividualPerNit,
-      maxNonRelayPerCandidate,
-      relayRosterSize,
-      relayReserveSlots
+      maxNonRelayPerCandidate
     } = req.body;
 
     const existing = await dbAsync.get('SELECT * FROM settings WHERE id = 1');
@@ -192,8 +191,6 @@ router.put('/athletics', authenticateToken, requireRole('admin', 'sub_admin'), a
 
     const nextMaxInd = maxIndividualPerNit !== undefined ? parseInt(maxIndividualPerNit, 10) : existing.max_individual_per_nit;
     const nextMaxNonRelay = maxNonRelayPerCandidate !== undefined ? parseInt(maxNonRelayPerCandidate, 10) : existing.max_non_relay_per_candidate;
-    const nextRelayRoster = relayRosterSize !== undefined ? parseInt(relayRosterSize, 10) : existing.relay_roster_size;
-    const nextRelayReserves = relayReserveSlots !== undefined ? parseInt(relayReserveSlots, 10) : existing.relay_reserve_slots;
 
     if (isNaN(nextMaxInd) || nextMaxInd < 1 || nextMaxInd > 20) {
       return res.status(400).json({ success: false, error: 'Max Per NIT (Indiv) must be between 1 and 20.' });
@@ -201,23 +198,17 @@ router.put('/athletics', authenticateToken, requireRole('admin', 'sub_admin'), a
     if (isNaN(nextMaxNonRelay) || nextMaxNonRelay < 1 || nextMaxNonRelay > 20) {
       return res.status(400).json({ success: false, error: 'Max Non-Relay / Candidate must be between 1 and 20.' });
     }
-    if (isNaN(nextRelayRoster) || nextRelayRoster < 2 || nextRelayRoster > 12) {
-      return res.status(400).json({ success: false, error: 'Relay Roster Size must be between 2 and 12.' });
-    }
-    if (isNaN(nextRelayReserves) || nextRelayReserves < 0 || nextRelayReserves > 10) {
-      return res.status(400).json({ success: false, error: 'Relay Reserves must be between 0 and 10.' });
-    }
 
     const now = new Date().toISOString();
     await dbAsync.run(
       `UPDATE settings SET
         max_individual_per_nit = ?,
         max_non_relay_per_candidate = ?,
-        relay_roster_size = ?,
-        relay_reserve_slots = ?,
+        relay_roster_size = 6,
+        relay_reserve_slots = 0,
         updated_at = ?
        WHERE id = 1`,
-      [nextMaxInd, nextMaxNonRelay, nextRelayRoster, nextRelayReserves, now]
+      [nextMaxInd, nextMaxNonRelay, now]
     );
 
     const updated = await dbAsync.get('SELECT * FROM settings WHERE id = 1');
@@ -232,8 +223,7 @@ router.put('/athletics', authenticateToken, requireRole('admin', 'sub_admin'), a
       details: {
         maxIndividualPerNit: nextMaxInd,
         maxNonRelayPerCandidate: nextMaxNonRelay,
-        relayRosterSize: nextRelayRoster,
-        relayReserveSlots: nextRelayReserves
+        relayTeamSize: 6
       },
       ipAddress: req.ip
     });

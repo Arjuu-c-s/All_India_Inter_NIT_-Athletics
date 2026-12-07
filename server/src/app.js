@@ -72,7 +72,7 @@ app.get('/api/logo', (req, res) => {
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'healthy',
-    meet: 'All India Inter NIT Calicut 26-27',
+    meet: 'All India Inter NIT Athletics & Yoga 2026-27',
     host: 'NIT Calicut',
     timestamp: new Date().toISOString()
   });

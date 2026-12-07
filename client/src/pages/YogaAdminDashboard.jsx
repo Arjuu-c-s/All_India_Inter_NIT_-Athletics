@@ -273,7 +273,7 @@ export default function YogaAdminDashboard() {
       <div className="bg-teal-950 rounded-2xl p-6 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-teal-800 no-print">
         <div>
           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-500/20 text-teal-200 border border-teal-500/30">
-            YOGA OPERATIONS • ALL INDIA INTER NIT CALICUT 26-27
+            YOGA OPERATIONS • ALL INDIA INTER NIT ATHLETICS & YOGA 2026-27
           </span>
           <h1 className="text-xl sm:text-2xl font-extrabold text-white mt-1">
             Yoga Competition Administration
@@ -511,7 +511,7 @@ export default function YogaAdminDashboard() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Search Name / Athlete ID</label>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Search Name / Institute ID / Roll No</label>
               <div className="relative">
                 <input
                   type="text"
@@ -561,7 +561,7 @@ export default function YogaAdminDashboard() {
                   <th className="py-2.5 px-3">Institute</th>
                   <th className="py-2.5 px-3">Category</th>
                   <th className="py-2.5 px-3">Date of Birth</th>
-                  <th className="py-2.5 px-3">Athlete ID</th>
+                  <th className="py-2.5 px-3">Institute ID / Roll No</th>
                   <th className="py-2.5 px-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -651,7 +651,7 @@ export default function YogaAdminDashboard() {
             <div>
               <h3 className="text-sm font-bold text-slate-900">Yoga Participant ID Cards</h3>
               <p className="text-xs text-slate-500">
-                Displays participant name, photo, institute, category, and Athlete ID (no Bib Number).
+                Displays participant name, photo, institute, and category (Institute ID / Roll No and Bib Number are not displayed on Yoga ID cards).
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -698,7 +698,7 @@ export default function YogaAdminDashboard() {
                 type="text"
                 value={idCardSearch}
                 onChange={(e) => setIdCardSearch(e.target.value)}
-                placeholder="Search by name or Athlete ID..."
+                placeholder="Search by name or Institute ID / Roll No..."
                 className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white"
               />
             </div>
@@ -793,7 +793,7 @@ export default function YogaAdminDashboard() {
                     <th className="py-2 px-3">Participant Name</th>
                     <th className="py-2 px-3">Category</th>
                     <th className="py-2 px-3">Date of Birth</th>
-                    <th className="py-2 px-3">Athlete ID</th>
+                    <th className="py-2 px-3">Institute ID / Roll No</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">

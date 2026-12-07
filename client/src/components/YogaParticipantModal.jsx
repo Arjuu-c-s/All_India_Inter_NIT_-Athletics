@@ -35,10 +35,10 @@ export default function YogaParticipantModal({
   useEffect(() => {
     if (!isOpen) return;
     if (participant) {
-      setName(participant.name || '');
+      setName(String(participant.name || '').toUpperCase());
       setGender(participant.gender || 'M');
       setDateOfBirth(participant.date_of_birth || '');
-      setAthleteId(participant.athlete_id || '');
+      setAthleteId(String(participant.athlete_id || '').toUpperCase());
     } else {
       setName('');
       setGender(maleCount < maxMen ? 'M' : 'F');
@@ -103,7 +103,7 @@ export default function YogaParticipantModal({
       return;
     }
     if (!athleteId.trim()) {
-      setError('Athlete ID is required.');
+      setError('Institute ID / Roll No is required.');
       return;
     }
     if (!isEdit && !photoFile) {
@@ -119,10 +119,10 @@ export default function YogaParticipantModal({
 
     const fd = new FormData();
     if (nitId) fd.append('nitId', String(nitId));
-    fd.append('name', name.trim());
+    fd.append('name', name.trim().toUpperCase());
     fd.append('gender', gender);
     fd.append('dateOfBirth', dateOfBirth);
-    fd.append('athleteId', athleteId.trim());
+    fd.append('athleteId', athleteId.trim().toUpperCase());
     if (photoFile) fd.append('photo', photoFile);
 
     setLoading(true);
@@ -228,9 +228,9 @@ export default function YogaParticipantModal({
                 type="text"
                 required
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Sneha Nair"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-600"
+                onChange={(e) => setName(e.target.value.toUpperCase())}
+                placeholder="e.g. SNEHA NAIR"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-medium uppercase focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
 
@@ -284,15 +284,15 @@ export default function YogaParticipantModal({
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                Athlete ID *
+                Institute ID / Roll No *
               </label>
               <input
                 type="text"
                 required
                 value={athleteId}
-                onChange={(e) => setAthleteId(e.target.value)}
+                onChange={(e) => setAthleteId(e.target.value.toUpperCase())}
                 placeholder="e.g. NITC-YOG-01"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
             </div>
           </div>

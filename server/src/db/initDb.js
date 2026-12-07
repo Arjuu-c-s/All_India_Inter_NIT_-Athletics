@@ -20,18 +20,32 @@ async function runMigrations() {
     console.log('Migration: Added settings.yoga_max_women_per_nit column.');
   }
 
-  // Migrate legacy default website name / year safely
-  const currentSettings = await dbAsync.get('SELECT meet_name, meet_year FROM settings WHERE id = 1');
+  // Migrate legacy default website name / year / dates and relay rules safely
+  const currentSettings = await dbAsync.get('SELECT meet_name, meet_year, meet_dates, relay_roster_size, relay_reserve_slots FROM settings WHERE id = 1');
   if (
     currentSettings &&
     currentSettings.meet_name &&
     (currentSettings.meet_name.startsWith('All India Inter NIT Athletics Meet') ||
-      currentSettings.meet_name === 'All India Inter NIT Calicut 2026-27')
+      currentSettings.meet_name === 'All India Inter NIT Calicut 2026-27' ||
+      currentSettings.meet_name === 'All India Inter NIT Calicut 26-27')
   ) {
     await dbAsync.run(
-      "UPDATE settings SET meet_name = 'All India Inter NIT Calicut 26-27', meet_year = '26-27' WHERE id = 1"
+      "UPDATE settings SET meet_name = 'All India Inter NIT Athletics & Yoga 2026-27', meet_year = '2026-27', meet_dates = 'February 9 to 11' WHERE id = 1"
     );
-    console.log('Migration: Updated website title to All India Inter NIT Calicut 26-27.');
+    console.log('Migration: Updated website title to All India Inter NIT Athletics & Yoga 2026-27.');
+  }
+
+  // Enforce fixed 6-participant equal relay teams (no reserves) safely
+  if (currentSettings && (currentSettings.relay_roster_size !== 6 || currentSettings.relay_reserve_slots !== 0)) {
+    await dbAsync.run('UPDATE settings SET relay_roster_size = 6, relay_reserve_slots = 0 WHERE id = 1');
+    console.log('Migration: Set relay team size to 6 equal participants (reserves removed).');
+  }
+
+  // Normalize any legacy relay reserve rows so all relay athletes are treated equally
+  const regReserveCheck = await dbAsync.get('SELECT COUNT(*) as count FROM registrations WHERE is_reserve != 0');
+  if (regReserveCheck && regReserveCheck.count > 0) {
+    await dbAsync.run('UPDATE registrations SET is_reserve = 0 WHERE is_reserve != 0');
+    console.log('Migration: Converted legacy relay reserve flags to equal team members.');
   }
 
   // 2. participants.photo_filename column
@@ -114,7 +128,7 @@ async function runMigrations() {
 }
 
 async function initializeDatabase() {
-  console.log('Initializing All India Inter NIT Calicut 26-27 database schema...');
+  console.log('Initializing All India Inter NIT Athletics & Yoga 2026-27 database schema...');
   const schemaPath = path.join(__dirname, 'schema.sql');
   const schemaSql = fs.readFileSync(schemaPath, 'utf8');
 
@@ -137,12 +151,12 @@ async function initializeDatabase() {
         max_individual_per_nit, max_non_relay_per_candidate,
         yoga_max_men_per_nit, yoga_max_women_per_nit,
         notes, updated_at
-      ) VALUES (1, ?, ?, ?, ?, ?, ?, 1, 4, 2, 2, 3, 5, 5, ?, ?)`,
+      ) VALUES (1, ?, ?, ?, ?, ?, ?, 1, 6, 0, 2, 3, 5, 5, ?, ?)`,
       [
-        'All India Inter NIT Calicut 26-27',
-        '26-27',
+        'All India Inter NIT Athletics & Yoga 2026-27',
+        '2026-27',
         'National Institute of Technology Calicut',
-        'December 18 - 21, 2026',
+        'February 9 to 11',
         'NITC Physical Education Grounds & Track, Kozhikode',
         deadlineIso,
         'Registrations strictly enforced under All India Inter-NIT Sports Board rules.',

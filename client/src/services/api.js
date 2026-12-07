@@ -146,6 +146,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ participantId, bibNumber })
     }),
+  unassignBibNumber: (participantId) =>
+    request('/admin/bib-numbers/unassign', {
+      method: 'POST',
+      body: JSON.stringify({ participantId })
+    }),
   bulkAssignBibNumbers: (options) =>
     request('/admin/bib-numbers/bulk-assign', {
       method: 'POST',
@@ -219,7 +224,7 @@ export const api = {
       body: JSON.stringify({ reason })
     }),
 
-  // Athletics Reports, PDF, Excel Exports & Temporary ID Cards
+  // Athletics Reports, PDF, Excel Exports & ID Cards
   getEventReport: (eventId) => request(`/reports/event/${eventId}`),
   downloadEventPdf: (eventId) => request(`/reports/event/${eventId}/pdf`),
   downloadAllEventsExcel: () => request('/reports/events/excel'),
