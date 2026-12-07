@@ -274,18 +274,6 @@ Expected output:
 
 ---
 
-## Evaluation Demo Accounts
-
-For convenient evaluation of both Administrator and Member workflows, the following demo accounts are available:
-
-| Role | User ID / Username | Password | Institute / Scope |
-|------|--------------------|----------|-------------------|
-| **Meet Administrator** | `admin` | `AdminPass@2026` | NIT Calicut (Full control across 32 NITs) |
-| **NIT Member (Host)** | `nit_calicut` | `NITC@Athletics26` | National Institute of Technology Calicut |
-| **NIT Member** | `nit_trichy` | `NITT@Speed2026` | National Institute of Technology Tiruchirappalli |
-| **NIT Member** | `nit_surathkal` | `NITK@Surathkal26` | NIT Karnataka, Surathkal |
-| **NIT Member** | `nit_warangal` | `NITW@Sprint2026` | National Institute of Technology Warangal |
-
 *Note: The login page includes quick preset buttons to populate credentials with a single click.*
 
 ---
